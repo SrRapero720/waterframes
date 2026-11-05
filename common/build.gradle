@@ -1,0 +1,24 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+// VANILLA ONLY (NEOFORM, NO LOADER): A LOADER CLASS REFERENCED FROM COMMON FAILS TO COMPILE RIGHT HERE.
+// THE ACCESS TRANSFORMER IS PICKED UP FROM src/main/resources/META-INF/accesstransformer.cfg
+neoForge {
+    neoFormVersion = neoformversion
+}
+
+dependencies {
+    compileOnly "local:watermedia:$watermediaversion"
+}
+
+// THE LOADER MODULES PULL THESE TO COMPILE AND PACKAGE THE COMMON CODE THEMSELVES
+configurations {
+    commonJava { canBeResolved = false }
+    commonResources { canBeResolved = false }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}

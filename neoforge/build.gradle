@@ -1,0 +1,52 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = neoforgeversion
+    // THE ACCESS TRANSFORMER LIVES WITH THE COMMON RESOURCES, MODDEVGRADLE ONLY LOOKS INSIDE THIS MODULE BY DEFAULT
+    accessTransformers.from(project(':common').file('src/main/resources/META-INF/accesstransformer.cfg'))
+
+    runs {
+        configureEach {
+            // THE IDE RUNS ARE THE SHARED GRADLE TASK CONFIGS IN .run/, THE SAME FOR BOTH LOADERS
+            disableIdeRun()
+            // THE ROOT run/ KEEPS THE TEST WORLD AND CONFIGS OF THE SINGLE-LOADER DAYS
+            gameDirectory = rootProject.file('run')
+            systemProperty 'forge.logging.console.level', 'debug'
+            // THE GAME RUNS UNDER A GRADLE TASK WITH NO TERMINAL: A FORCED JLINE REDRAWS THE SERVER "> " PROMPT AFTER
+            // EVERY LOG LINE, SO IT STAYS OFF AND ONLY THE COLORS ARE KEPT
+            systemProperty 'terminal.jline', 'false'
+            systemProperty 'terminal.ansi', 'true'
+            // COMMA-SEPARATED NAMESPACES TO LOAD GAMETESTS FROM; EMPTY = ALL NAMESPACES
+            systemProperty 'neoforge.enabledGameTestNamespaces', modid
+        }
+
+        client {
+            client()
+        }
+
+        server {
+            server()
+            gameDirectory = rootProject.file('runs/neoforge-server')
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        register(modid) {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // WATERMEDIA V3 UNIVERSAL JAR PLUS ITS PREBUILT FFMPEG NATIVES (RUNTIME-ONLY COMPANION MOD).
+    // THE CORE JAR IS TRACKED IN libs/; THE BINARIES JAR IS COPIED THERE BY HAND AND STAYS OUT OF GIT
+    implementation "local:watermedia:$watermediaversion"
+    runtimeOnly "local:watermedia_binaries:$watermediabinariesversion"
+}
+
+publishMods {
+    file = tasks.named('jar', Jar).flatMap { it.archiveFile }
+}

@@ -2,8 +2,9 @@
 
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
 behavior, API, layout or rules, update the matching section (never leave it describing the old code).
-Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`) on branch `1.21.1-neo` (Minecraft 1.21.1, NeoForge 21.1.244,
-WaterMedia 3.0.0, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6). Symbol names are exact; line numbers are omitted on purpose.
+Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`), multiloader since 2026-11-04 on branch `1.21.1` (Minecraft 1.21.1,
+NeoForge 21.1.244, Fabric Loader 0.20.1 + Fabric API 0.116.17, WaterMedia 3.0.0, WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21
+toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ## 0. Project declarations
@@ -15,35 +16,54 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   and `versiontype` lines of `gradle.properties`.
 - **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.1`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
 - **Special rules of this project**
+  - Multiloader without Architectury: `common` holds the whole mod against vanilla, `neoforge` and `fabric` are thin
+    loader layers (see §8). ⚠ No loader class in `common/**`: it compiles on NeoForm alone, so a leak fails right there.
   - Two mods in one jar: `waterframes` (`me.srrapero720.waterframes`, side BOTH) and the client toolkit `waterui`
-    (`me.srrapero720.waterui`, side CLIENT). ⚠ INVARIANT: `grep me.srrapero720.waterframes` under `waterui/**` stays
+    (`me.srrapero720.waterui`, side CLIENT). Fabric keeps one mod per jar, so there `waterframes` `provides` `waterui`.
+    ⚠ INVARIANT: `grep me.srrapero720.waterframes` under every `waterui/**` (common and loader packages) stays
     empty; WaterFrames extends the toolkit from `client/ui/**` and registers its tags in `ScreenWidgets`.
   - `UI-SPEC.md` is the normative format of the `.ui` documents; the code homologates to it. Behaviour added by the
     implementation ahead of the spec is logged in `UI-OUTSPEC.md` (Spanish) until the owner folds it into the spec.
     ⚠ Never edit `UI-SPEC.md` without the owner's permission.
-  - ⚠ No `@OnlyIn` anywhere: dist safety rests on `@EventBusSubscriber(value = Dist.CLIENT)` listeners and on client-only
-    method bodies that have no server caller (`DisplayTile.openScreen`, `DisplaysRegistry.registerTexture`).
+  - ⚠ HARD RULE, side annotations are banned: no `@OnlyIn`/`Dist` (NeoForge dropped `@OnlyIn` in 1.21.5), no
+    `@Environment`/`EnvType` (Fabric), no `FMLEnvironment.dist` / `FabricLoader.getEnvironmentType()` side checks and no
+    `@EventBusSubscriber`. `Dist` appears only in `@Mod(dist = Dist.CLIENT)`, which declares a NeoForge client entry
+    (the twin of Fabric's `client` entrypoint), never a stripping marker. The side guard is the loader client entries
+    plus the class loading rules of §8 "Side safety"; listeners are added by code in the loader entries.
+  - ⚠ Loader hooks: a loader extension method that common code needs is declared in the common class as a plain method
+    WITHOUT `@Override`. Each loader compiles the common sources against its own classpath, so it binds there and stays
+    inert on the other loader. Current hooks: `DisplayBlock.canConnectRedstone`, `RemoteControl.canDisableShield`,
+    `DisplayRenderer.getRenderBoundingBox` (NeoForge), `DisplaySound.getStream` (NeoForge) / `getAudioStream` (Fabric
+    `FabricSoundInstance`). A port must re-check every one: a renamed hook stops binding without a compile error.
   - Saved worlds matter: the five block entity types (`waterframes:frame|projector|tv|big_tv|tv_box`) and the
     `DisplayData` NBT keys are compatibility surfaces even though the code is ALPHA.
   - WaterMedia jars are vendored in `libs/` (`local:` flatDir group) until 3.0.0 is published; its sources live at
     `A:\dev\java\watermedia` with their own `CODE-MAP.md` (read §7 and §8 for the player and engine APIs).
   - The server never decodes media: a `ServerMediaPlayer` clock per display is the time authority and the clients follow
-    its snapshots (`MediaSyncPacket`). Every client originated packet is gated server-side by `DisplaysConfig.canControl`.
-  - Run `gradle compileJava` after code changes, `gradle removeSemicolonSpace` before finishing, `gradle build` only
-    before a commit or release. The game runs with `gradle runClient` (run dir `run/`).
+    its snapshots (`MediaSyncPacket`). Every client originated packet is gated server-side by `WaterFramesConfig.canControl`.
+  - Run `gradle compileJava` after code changes (all three modules), `gradle removeSemicolonSpace` before finishing,
+    `gradle build` only before a commit or release. Runs: `gradle :neoforge:runClient` (dir `run/`, test world),
+    `:neoforge:runServer` (`runs/neoforge-server`), `:fabric:runClient` (`runs/fabric`), `:fabric:runServer`
+    (`runs/fabric-server`). Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one).
+  - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`NeoForge Client|Server`, `Fabric Client|Server`,
+    each calling the matching task above, debuggable as is). ⚠ ModDevGradle IDE runs stay off (`disableIdeRun()`) and
+    Loom writes none for a subproject: generated `Application` runs would duplicate them and go stale on layout changes.
 
 ## 1. Repository layout
 
 | Path | Content |
 |---|---|
-| `src/main/java/me/srrapero720/waterframes/` | `WaterFrames` (entry), `WaterFramesConfig`, `WaterFramesManager`, `common/` (block, data, entity, network, commands, item, compat, util/geo), `client/` (display, rendering, sound, ui) |
-| `src/main/java/me/srrapero720/waterui/` | The toolkit: `core`, `layout`, `format`, `theme`, `widget`, `screen` |
-| `src/main/java/dev/ryanhcode/sable`, `org/valkyrienskies` | Compile-only stubs of third party APIs, excluded from the jar |
-| `src/main/resources/assets/waterframes/` | `ui/**` (`.ui` documents, themes, icon table), `textures/screen_atlas.png`, blockstates, models, lang, sounds |
-| `src/main/resources/assets/waterui/lang` | Toolkit strings (`waterui.gui.*`) |
-| `src/main/resources/META-INF/` | `neoforge.mods.toml`, `accesstransformer.cfg` |
-| `src/main/resources/data/waterframes/` | Recipes and loot tables |
-| Root files | `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
+| `common/src/main/java/me/srrapero720/waterframes/` | `WaterFrames` (common entry + registry), `WaterFramesClient` (client entry), `WaterFramesConfig`, `platform/` (`Platform`, `Permission`), `common/` (block, data, entity, network, commands, item, compat, util), `client/` (display, rendering, sound, ui) |
+| `common/src/main/java/me/srrapero720/waterui/` | The toolkit: `core`, `layout`, `format`, `theme`, `widget`, `screen` |
+| `common/src/main/java/dev/ryanhcode/sable`, `org/valkyrienskies` | Compile-only stubs of third party APIs, excluded from every jar |
+| `common/src/main/resources/assets/waterframes/` | `ui/**` (`.ui` documents, themes, icon table), `textures/screen_atlas.png`, blockstates, models, lang, sounds |
+| `common/src/main/resources/assets/waterui/lang` | Toolkit strings (`waterui.gui.*`) |
+| `common/src/main/resources/META-INF/accesstransformer.cfg` | Access transformer of common and NeoForge (left out of the Fabric jar) |
+| `common/src/main/resources/data/waterframes/` | Recipes, loot tables; `data/minecraft/tags` mineable tags |
+| `neoforge/src/main/` | `waterframes/neoforge/` (`NeoForgePlatform`, `WaterFramesNeoForge`, `WaterFramesNeoForgeClient`), `waterui/neoforge/WaterUINeoForge`, `META-INF/neoforge.mods.toml`, `META-INF/services` |
+| `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
+| `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
+| Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
 
 ## 2. Blocks, tiles and geometry (`common/block/**`, `common/util/geo/**`)
 
@@ -54,31 +74,33 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   - `PROJECTOR`: projects, resizes, hideModel, `HORIZONTAL_FACING`, growSize 0.999 (historical value, keep it).
   - `TV`, `BIG_TV`: flipPlacement, `HORIZONTAL_FACING`, growSize 0.001. `TV_BOX`: solid, flipPlacement.
 - Public API: flag getters, `growSize()`, `facing()`, `permission()` (frame/projector/tv nodes), `projectionDefault()`
-  (`FRAME_THICKNESS`, `DisplaysConfig.maxProjDis(8f)`, 0), `box(tile, direction, attachedFace)` (render box),
+  (`FRAME_THICKNESS`, `WaterFramesConfig.maxProjDis(8f)`, 0), `box(tile, direction, attachedFace)` (render box),
   `shape(state)` (hitbox), `invertedFace(tile)` and `growMax(tile, facing, inverted)` (TV hung on its back), static
   `basicBox(tile)` (frame and projector picture from `DisplayData.min/max` and the facing), `CODEC` (lowercase names).
 - Every switch over the enum is exhaustive: a new kind fails to compile until every switch is filled.
 - ⚠ `TV_BOX.shape` is a full cube while its `box` is a window on the front face. ⚠ `AlignedBox.scale(1.01f)` on the TV
   hitbox scales around the block origin.
 - ↪ To add a kind: add the enum row, fill `permission()`, `projectionDefault()`, `box()` and `shape()`, register its
-  block, item and tile type in `WaterFramesManager`.
+  block, item and tile type in `WaterFrames` (and its renderer in `WaterFramesClient.renderers`).
 
 ### `DisplayBlock` (final, `common/block`)
 - One `BaseEntityBlock` for every kind; `caps` is the only per-kind data. `of(caps)` is the only factory: it writes the
   static `building` slot, builds, clears it. ⚠ `Block`'s constructor builds the state definition and default state
-  before any field exists, so `createBlockStateDefinition` and `registerDefaultState` read `building`, never `this.caps`.
+  before any field exists, so `createBlockStateDefinition` reads `building`, never `this.caps`; the constructor then
+  registers the real default state.
 - State: `ATTACHED_FACE` (clicked face) on every kind, `VISIBLE` (property name `frame`) only when `hideModel`,
-  `POWERED`, `WATERLOGGED`, plus the caps facing.
+  `POWERED`, `WATERLOGGED`, `LIGHT` (`BlockStateProperties.LEVEL`, the emitted light, `Properties.lightLevel` reads it),
+  plus the caps facing. ⚠ Light is block state on purpose: Fabric has no positional light hook.
 - Placement: frames take the clicked face; the rest take the horizontal direction (reversed while sneaking) and TV kinds
   reverse it again (`flipPlacement`). ⚠ `rotate`/`mirror` change only the facing, `ATTACHED_FACE` stays as placed.
 - Rendering and collision: `getRenderShape` is INVISIBLE when `hideModel && !VISIBLE`; `solid` drives full-block
-  collision, shade brightness 0.2 and piston NORMAL (DESTROY otherwise); `getLightEmission` reads `tile.getLightLevel()`.
+  collision, shade brightness 0.2 and piston NORMAL (non-solid kinds get `pushReaction(DESTROY)` in their properties).
 - Interaction: a `RemoteControl` bound to this block toggles playback on the server after `canControl`, and sparkles on
   the client; anything else opens the screen through `DisplayNetwork.openScreen` after `canInteractBlock`.
-- Redstone: `canConnectRedstone` on the facing side; `neighborChanged` stores `POWERED` and, server side, pauses on the
-  rising edge (`data.redstonePaused = true`) and resumes on the falling edge only when that flag is set or master mode is
-  on. Comparator output comes from `tile.getAnalogOutput()`.
-- `newBlockEntity` uses `DisplaysRegistry.tileType(caps)`; the ticker calls `DisplayTile.tick()` on both sides.
+- Redstone: `canConnectRedstone` on the facing side (NeoForge loader hook, dust ignores it on Fabric); `neighborChanged`
+  stores `POWERED` and, server side, pauses on the rising edge (`data.redstonePaused = true`) and resumes on the falling
+  edge only when that flag is set or master mode is on. Comparator output comes from `tile.getAnalogOutput()`.
+- `newBlockEntity` uses `WaterFrames.tileType(caps)`; the ticker calls `DisplayTile.tick()` on both sides.
 
 ### `DisplayTile` (`common/block/entity`)
 - The one block entity. Server: owns the WaterMedia `ServerMediaPlayer` clock and ships its snapshots. Client: owns the
@@ -92,7 +114,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - `holdSessions(hold)` (static, server thread through `IntegratedServer.execute`): the singleplayer pause menu freezes
   ticks but clocks run on wall time, so every running session is paused and shipped at once and remembered in `HELD`;
   on resume exactly those are resumed and shipped again (a display outside simulation distance never ticks).
-  `releaseSessions(level)` runs on `LevelEvent.Unload`.
+  `close(level)` runs when a server level unloads (loader hook in both entries).
 - Client: `requestDisplay()` rebuilds `mrl` when the url changes and drops the player when the url or the source index
   changes; it creates `Display` once `mrl.status().loaded()` and replays `pendingSync` into it. `sync(byte[])` stores the
   snapshot and forwards it to `follower()`; `loadAdditional` clears `pendingSync` when the media key changed (the
@@ -101,8 +123,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - Controls: `setActive`, `setMute`, `setPause`, `setStop`, `volumeUp/Down` (5 steps), `nextUrl`, `prevUrl`, `loop`,
   `seek(ms)`, `skip(delta)` (`SKIP_MS` = 5000), `position(h, v)`. ⚠ The `clientSide` flag is a literal, not a side check:
   true sends to the server, false applies on the server and pushes to the chunk.
-- `tick()` also derives the light level (`lit && active && hasUrl`) and the comparator level (1..15 over the clock) and
-  refreshes neighbours only when either changed.
+- `tick()` (server) also derives the light (`lit && active && hasUrl`, written to `LIGHT` only on change with
+  `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) and the comparator level (1..15 over the clock, neighbours updated on change).
+  A chunk unload reaches `setRemoved` (`LevelChunk.clearAllBlockEntities`), which releases player and clock.
 - Persistence: `saveAdditional`/`loadAdditional` delegate to `DisplayData`; `getUpdateTag` is the full tag;
   `handleUpdateTag` is not overridden (a client receiving data must never `setDirty`).
 - ↪ Server-side change: mutate `data`, call `setDirty()`; the clock reconciles on the next tick.
@@ -142,12 +165,24 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ## 3. Entry, config, registry, network, commands, items
 
-### `WaterFrames`
-- `@Mod(ID)` entry: `ID`, `NAME`, `LOGGER`, `asResource(path)`, `isInstalled(modId)`, `isValidUrl(url)` (existing local
-  file or `://`), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien Skies, then plain), `deltaFrames()`.
-  ↪ Every reach check goes through `getDistance`.
+### `WaterFrames` and `WaterFramesClient`
+- `WaterFrames` (final): common entry. `init()` (called by both loader entries: version log, `WaterFramesConfig.init`,
+  `DisplayNetwork.init`), `ID`, `NAME`, `LOGGER`, `asResource(path)`, `isInstalled(modId)` (`Platform.installed`),
+  `isValidUrl(url)` (existing local file or `://`), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien
+  Skies, then plain), `deltaFrames()`, `tileType(caps)`. ↪ Every reach check goes through `getDistance`.
+- Registry entries are `Supplier`s from `Platform.register`, declared in dependency order (data component `remote`,
+  blocks `frame|tv_box|big_tv|tv|projector` = `DisplayBlock.of(caps)`, five tile types `TILE_*` kept per kind so saved
+  worlds keep their displays, items `remote` + one `BlockItem` each, the creative tab with `displayItems`, the `display`
+  sound). ⚠ Fabric registers each one the moment it is declared, so a factory may only `.get()` entries declared above it.
+- `WaterFramesClient` (final): client entry. `init()` (`WaterFramesConfig.initClient`, `ScreenWidgets.register`),
+  `renderers(registry)` (hands `DisplayRenderer::new` for the five tile types to the loader), `openScreen`,
+  `registerTexture`/`unregisterTexture` (client callers only).
 
 ### `WaterFramesConfig`
+- WaterConfig specs (`@Spec` nested classes `Server` and `Client`, public fields written by WaterConfig, read through the
+  getters): `config/waterframes-server.toml` on both sides, `config/waterframes-client.toml` only from `initClient`.
+  `register` marks each spec dirty after loading so an older file gets the current keys (WaterConfig only writes files it
+  created or saw change; the old file stays as `_backup1`). A file that fails to load leaves the defaults, spec null.
 - Server keys (section.key default, getter): `rendering.maxWidth` 40 `maxWidth()`, `maxHeight` 40, `maxRenderDistance`
   64 `maxRenDis()`, `maxProjectionDistance` 64 `maxProjDis()`, `keepRendering` true `keepsRendering()`;
   `multimedia.maxVolumeDistance` 64 `maxVolDis()`, `maxVolume` 100 (10..100, WaterMedia clamps gain at 100) `maxVol()`,
@@ -159,34 +194,35 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   (34 hosts, `HOSTS_PATTERN`). The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
   refuse NaN, infinities and negatives.
 - Client keys: `overrideConfig.enable`, `overrideConfig.keepRendering`, `overrideConfig.shaderMode` (`shaderMode()`,
-  `shaderMode(boolean)` saves), `soundEngineIntegration` true (`soundIntegration()`).
+  `shaderMode(boolean)` marks the client spec dirty), `soundEngineIntegration` true (`soundIntegration()`).
+- Sync: `sync(ServerPlayer)` on join (loader hook) and `sync(MinecraftServer)` after a whitelist change send
+  `ConfigSyncPacket` (`values()` flattens the spec to `id -> text`, lists joined by `
+`). The client `remote(values)` sets
+  the local values aside once and `apply`s through `set0` (spec limits re-validated); skipped with an integrated server
+  (it shares the very fields). `restore()` on disconnect (loader hook) gives the local values back.
 - Permission model: `isOwner` (hard-coded maintainer names, kept on purpose), `isAdmin` (owner, op 4, or the singleplayer
   owner on both sides), `canSave(player, url)`, `canInteractBlock(player, block)`, `canInteractRemote`, `canBindRemote`,
   and `canControl(ServerPlayer, tile)`: same level, within `max(maxRcDis, reach + 3)`, then `canInteractBlock` or a
   bound remote in either hand with `canInteractRemote`. ⚠ With the permissions API on, every `can*` answers
-  optimistically on the client (the handler only exists on the server). Nodes: `waterframes.displays.save|interact|
+  optimistically on the client (the handler only exists on the server); the answer comes from `Platform.permission`
+  (NeoForge `PermissionAPI`, Fabric: granted default or op level 2). Nodes (`Permission` enum): `waterframes.displays.save|interact|
   interact.frame|interact.projector|interact.tv`, `remote.interact`, `remote.bind`, `whitelist.bypass`.
 - Whitelist: `isWhiteListed(url)` (off → true, `water://` → true, no host → false, host suffix match honours
-  `blacklistMode`), `addOnWhitelist` (validates against `HOSTS_PATTERN`, false otherwise), `removeOnWhitelist`,
-  `toggleWhitelist`.
-
-### `WaterFramesManager`
-- Blocks (`frame`, `projector`, `tv`, `big_tv`, `tv_box` = `DisplayBlock.of(caps)`), items (`remote` + one `BlockItem`
-  each), five tile types (`TILE_*`, all `DisplayTile`; `tileType(caps)` maps a kind to its holder; kept per kind so saved
-  worlds keep their displays), the `display` sound event, the `remote` data component (`CodecManager` codecs), the
-  creative tab, the permission nodes, commands, `LevelEvent.Unload` → `DisplayTile.releaseSessions`.
-- `ClientEvents` (Dist.CLIENT): `ScreenWidgets.register()` at client setup, `DisplayRenderer` for the five tile types.
-  `registerTexture`/`unregisterTexture` wrap the `TextureManager` (client callers only).
+  `blacklistMode`), `addOnWhitelist(server, host)` (validates against `HOSTS_PATTERN`, false otherwise),
+  `removeOnWhitelist(server, host)`, `toggleWhitelist(server)`: each marks the spec dirty and resyncs every player.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "6"`: bump on any payload or codec change. Payload ids `waterframes:<name>` via `type(name)`.
-- Server authoritative. `onControl` (bidirectional): clientbound runs `apply` then `applyClient`; serverbound runs
-  `allowed` (`DisplaysConfig.canControl`, one WARN per server life) then `apply`, `setChanged` and a chunk broadcast.
+- `VERSION = "7"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
+  `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
+  handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
+- Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
+  then `applyClient`; serverbound runs `allowed` (`WaterFramesConfig.canControl`, one WARN per server life) then `apply`, `setChanged` and a chunk broadcast.
   `onData` (client → server) runs `allowed` then `applyServer`. `onMediaSync` (server → client) feeds `tile.sync`.
   `onMediaReport` (client → server) requires the sender to track the chunk. `onOpenScreen` opens the GUI client side.
-  ⚠ `tile(pos, context)` never loads a chunk (`level.isLoaded` first): a forged position cannot make the server generate
-  terrain.
-- Senders: `openScreen(player, pos, remote)`, `sendChunk(level, pos, payload)`, `sendServer(payload)`,
+  `onConfigSync` (server → client) feeds `WaterFramesConfig.remote`. ⚠ `tile(pos, player)` never loads a chunk
+  (`level.isLoaded` first): a forged position cannot make the server generate terrain.
+- Senders (over `Platform.toPlayer|toChunk|toServer`): `openScreen(player, pos, remote)`, `sendChunk(level, pos, payload)`,
+  `sendServer(payload)`,
   `sendClient(controlPacket, tile)` (server origin: apply, mark changed, broadcast).
 - `ControlPacket` (`pos`, `apply(tile)`, `applyClient(tile)`): `ActivePacket`, `LoopPacket` (also `clock.repeat`),
   `MutePacket` (client `setMuteMode`), `NextPacket`/`PreviousPacket` (playlist step + `restartClock`), `PausePacket`
@@ -195,14 +231,17 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `VolumePacket`, `VolumeRangePacket` (min clamped to 0..max).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
-  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`.
+  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)` (values up to
+  262144 chars, a host list travels as one).
 
 ### `WaterFramesCommand`
 - `/waterframes` needs `hasPermissions` (non-players, op 3 or owner name). `edit <pos> url|position|size|rotation|
   alpha|brightness|renderDistance|projectionDistance|volumeDistance|volume|pause|time` (every value clamped by the
   config like a screen edit; `size <w>` alone keeps the height; `url` replaces the playlist and restarts the clock),
-  `audit author|in_range <chunks>`, `give [targets]`, `whitelist add|remove|toggle`. Client: `reload_all` →
-  `DisplayList.reloadAll()`.
+  `audit author|in_range <chunks>`, `give [targets]`, `whitelist add|remove|toggle`. Position axes are plain words
+  suggested from the enums and parsed case-insensitively (`getEnum`, `argument.enum.invalid`): no custom argument type to
+  register per loader. Client: `registerClient(dispatcher)` is generic over the source type (NeoForge
+  `CommandSourceStack`, Fabric `FabricClientCommandSource`); `reload_all` → `DisplayList.reloadAll()` and a chat line.
 
 ### `RemoteControl`, `RemoteData`, `CodecManager` (`common/item`)
 - Sneak-use on a display binds (`canBindRemote`), use opens the remote screen within `maxRcDis` in the same dimension
@@ -215,15 +254,33 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   Media tab). The stub sources under `dev/ryanhcode` and `org/valkyrienskies` are compile-only and excluded from the jar.
 
 ### Build and metadata
-- `build.gradle`: moddev plugin, `local:` flatDir for `libs/watermedia-3.0.0.jar` (tracked) and
-  `libs/watermedia_binaries-3.0.0.jar` (copied by hand, ignored), WaterVision `compileOnly` from cursemaven,
-  `processResources` expands every gradle property into `neoforge.mods.toml` and `pack.mcmeta`, `publishMods`
-  (CurseForge `834607`, Modrinth `eBzFuVTM`, `dryRun = false`), `getChangelogText()`, `removeSemicolonSpace`.
-- `accesstransformer.cfg` opens `SoundEngine`/`ChannelAccess`/`ChannelHandle` internals for `DisplaySound`,
-  `Minecraft.gameThread`, `BlockEntity.level`, `Entity.level`, `Block.registerDefaultState`, `Blocks.never`, the
-  `RenderStateShard` constants. ⚠ A Minecraft update must re-check these first.
+- Root `build.gradle`: declares ModDevGradle, Loom (`net.fabricmc.fabric-loom-remap`) and the publish plugin `apply false`
+  (one plugin classloader); `subprojects {}` gives every module the toolchain, the `local:` flatDir over the root `libs/`
+  (`watermedia-3.0.0.jar` tracked, `watermedia_binaries-3.0.0.jar` copied by hand and ignored), JitPack (WaterConfig) and
+  cursemaven (WaterVision), `compileOnly` WaterConfig + WaterVision, `processResources` expanding every gradle property
+  into `META-INF/neoforge.mods.toml`, `fabric.mod.json` and `pack.mcmeta`, and the jar manifest + stub excludes.
+  `configure(loaders)` wires `commonJava`/`commonResources` (the loader `compileJava` compiles the common sources itself,
+  `compileOnly project(':common')` is IDE visibility only) and the shared `publishMods` (CurseForge `834607`, Modrinth
+  `eBzFuVTM`, `dryRun = false`, changelog from `getChangelogText()` resolved at the root). `removeSemicolonSpace` walks
+  `*/src/**/*.java`.
+- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
+  `compileOnly`, consumable `commonJava`/`commonResources`. `neoforge/build.gradle`: NeoForge `version`, the common AT,
+  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, publishes `jar`. ⚠ The runs set
+  `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a forced JLine
+  redraws the server `> ` prompt after every log line. `fabric/build.gradle`: Loom with Mojang +
+  Parchment (the `neoForge.parchment.*` keys), Fabric Loader + API, WaterMedia `modImplementation` + binaries
+  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the access
+  widener, run dirs through `runDirectory` (`runDir` is deprecated), the AT excluded from resources, publishes
+  `remapJar` and requires `fabric-api`.
+- `accesstransformer.cfg` (common) and `waterframes.accesswidener` (fabric) open the same members: `RenderType$CompositeState`,
+  `RenderStateShard$TextureStateShard`, `BlockEntityType$BlockEntitySupplier`, `Channel.<init>(int)`,
+  `RenderType.create(... CompositeState)`, the `SoundManager`/`SoundEngine`/`ChannelAccess`/`ChannelHandle` internals for
+  `DisplaySound`, `Minecraft.gameThread` and the four `RenderStateShard` constants. ⚠ Keep both files in step (NeoForge
+  used to open the first group itself; vanilla does not). ⚠ A Minecraft update must re-check these first.
 - `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`); `watermedia`
-  required BOTH, ordering AFTER.
+  required BOTH, ordering AFTER. `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
+  `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabric-api` and
+  `watermedia` (`fabricwatermediarange`), suggests `watervision`.
 
 ## 4. Client display, render and sound (`client/display`, `client/rendering`, `client/sound`)
 
@@ -246,13 +303,15 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   (full until min, linear to zero at max + 1, must match `DisplaySound.refresh`).
 
 ### `DisplayList`
-- Plain client list: `add`, `remove`, `reloadAll()` (every tile `reload()`), `release()` on `LevelEvent.Unload`, and
-  `onClientPause(ClientPauseChangeEvent.Post)` → `IntegratedServer.execute(() -> DisplayTile.holdSessions(paused))`
-  (only fires in true singleplayer). Walks iterate a copy because releasing removes.
+- Plain client list: `add`, `remove`, `reloadAll()` (every tile `reload()`), `release()` when the client level goes away
+  (NeoForge `LevelEvent.Unload`; Fabric `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT`), and `paused(paused)` when the
+  pause state flips (NeoForge `ClientPauseChangeEvent.Post`; Fabric watches `isPaused()` on `START_CLIENT_TICK`) →
+  `IntegratedServer.execute(() -> DisplayTile.holdSessions(paused))` (no-op without an integrated server). Walks iterate a copy because releasing removes.
 
 ### `DisplayRenderer`
 - `BlockEntityRenderer<DisplayTile>`: culls by distance from the projected anchor (block centre + normal *
-  `projectionDistance`), `shouldRenderOffScreen` above 16 blocks, `getRenderBoundingBox` from `getRenderBox()`. Draws
+  `projectionDistance`), `shouldRenderOffScreen` always (vanilla would cull a picture with its block section; NeoForge
+  still frustum-culls by the `getRenderBoundingBox` loader hook, from `getRenderBox()`). Draws
   one quad (both faces for `renderBothSides`, back face for projectors) rotated by `-data.rotation` around the facing
   normal, grown by `caps.growSize()` on the `growMax` side, full bright, colour = brightness, alpha = alpha. Render
   type: `entityTranslucentCull` under `shaderMode`, else the memoized `BLOCK_TRANSLUCENT_CULL_CUSTOM_TEXTURE`.
@@ -261,8 +320,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 ### `DisplaySound` and `SourceWrapper`
 - `DisplaySound` (`AbstractTickableSoundInstance`, event `waterframes:display`, RECORDS): `create(display, tile, source)`
   plays through the vanilla pipeline, then swaps the pooled channel for a `SourceWrapper` over WaterMedia's AL source,
-  removes the handle from `channelAccess.channels` and completes an empty stream so `PlayStreamingSourceEvent` reaches
-  audio mods. `refresh()` per tick: emulated mode (no `AL_SOFT_source_spatialize`, Sable or VS compat) keeps the source
+  removes the handle from `channelAccess.channels` and completes an empty stream handed out by the stream loader hooks
+  (`getStream` NeoForge, `getAudioStream` Fabric), so the engine walks its streaming path where audio mods hook it
+  (NeoForge fires `PlayStreamingSourceEvent` there). `refresh()` per tick: emulated mode (no `AL_SOFT_source_spatialize`, Sable or VS compat) keeps the source
   head-locked with `soundVol(true)`; otherwise world position at the block plus `audioOffset`, `soundVol(false)` and
   `linearRange(min, max + 1)`; pitch = player speed. `drop()` stops the sound for both sides.
 - `SourceWrapper extends Channel`: `linearRange` (absolute position, `AL_LINEAR_DISTANCE_CLAMPED`, spatialize on),
@@ -403,8 +463,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   stringOr/iconOr`, ticked `enabled/visible/component`, `tooltip(element, name)`, `require(name, types...)`.
   ⚠ A live `component` is a literal, `translatable:` is ignored (lags spec §4).
 - `UIEvents.resolve(host, name, baked, file, line)` → `Handler`: registered store handler → `@UIEvent` → exact-arity
-  all-`String` → narrowest wider → varargs; missing handler logs ERROR and no-ops. `UIBindings` scans every mod file for
-  `@UIVar`/`@UIEvent` and resolves reflectively (superclasses included).
+  all-`String` → narrowest wider → varargs; missing handler logs ERROR and no-ops. `UIBindings` reads the runtime
+  `@UIVar`/`@UIEvent` annotations of a host class the first time it is queried (cached per class, superclasses walked);
+  no loader scan.
 - `UIAtlases.load("[ns:]path", defaultNs)`: `textures/<path>` as `.png` then `.webp`, side from `NativeImage`
   (non-square or not divisible by 16 → 256 with a WARN), `Atlas.icon(cx, cy, w, h)`; no bounds check on chunk indices.
 - `UIThemeLoader`/`UIThemes`: Gson themes, a Drawable is the first recognised key `color`/`icon`/`sprite`; missing
@@ -479,3 +540,70 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `media/audio_track` button cycles the tracks (`nextAudioTrack`, tooltip `audio_track_tooltip`).
 - ⚠ Not yet validated in game by WaterMedia itself (their PENDING H16); WaterFrames only checked that a stereo video
   registers without OpenAL errors.
+
+## 8. Loader layer (`common/.../platform`, `neoforge/**`, `fabric/**`)
+
+### `Platform` and `Permission` (common)
+- `Platform` (interface): the only door from common code into a loader. `Platform.INSTANCE` comes from `ServiceLoader`
+  over `META-INF/services/me.srrapero720.waterframes.platform.Platform` (one per loader module). Members: `name()`,
+  `installed(modId)`, `version(modId)`, `register(registryKey, name, factory)` (`Supplier` holder), `payload(type, codec,
+  Flow, handler)`, `toPlayer`, `toChunk`, `toServer` (client only), `permission(ServerPlayer, Permission)`. `Flow`:
+  `CLIENTBOUND`, `SERVERBOUND`, `BIDIRECTIONAL` (`clientbound()`/`serverbound()`). ⚠ No side query on purpose: side
+  decisions belong to the loader entry points, never to a runtime check in common code.
+- `Permission` (enum): `node`, `granted` (default answer), `title`, `description` for the eight nodes.
+- ↪ Something new from a loader: add one `Platform` member and implement it in both platforms. A loader event that
+  common code reacts to: a common static method plus one listener line in each loader entry.
+
+### Side safety without `@OnlyIn` / `EnvType`
+- Client-only classes: `WaterFramesClient`, `client/**`, `waterui/**` and the loader client entries. Only the loader
+  client entries (`WaterFramesNeoForgeClient`, `WaterUINeoForge`, Fabric `client` entrypoints) reach them, so a dedicated
+  server never loads them. Every other class is server-loaded and follows these rules, which rely on the JVM resolving a
+  class only when an instruction that needs it runs.
+- Client types may appear only in method bodies that never run on a server: the client branches of
+  `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openScreen`, `WaterFrames.deltaFrames`,
+  `WaterFramesCommand.watermedia$reloadAll`. There they are only called, read or method-referenced on the exact type
+  they are declared with.
+- ⚠ Never hand a client object over as a different class type, such as `Screen s = new DisplayScreen(..)` or an
+  `IntegratedServer` passed as `MinecraftServer`. The verifier loads both classes to prove the assignment when the class
+  links, before any line runs. Interfaces and `Object` are exempt.
+- ⚠ Never use a client type in a superclass, interface or `catch` of a server-loaded class. Never use one in a field or
+  method signature of a class something reflects over: WaterConfig reads every `@Spec` class field by reflection.
+- ↪ Bigger client work goes to a client class through a static call whose descriptor names only shared types:
+  `WaterFramesClient.openScreen(DisplayTile, Function<DisplayTile, Screen>)` (erased to `Function`), `registerTexture`,
+  `renderers(BiConsumer)`.
+- Logical side checks (`level.isClientSide()`, `player instanceof ServerPlayer`) are fine: packet handlers use them, and
+  they are not physical side checks.
+- ⚠ Check: the dev jars carry the client classes on both loaders (the NeoForge artifact holds `Minecraft.class`, Loom
+  runs the merged jar), so a server that boots in dev proves nothing alone. Boot both `runServer` tasks with
+  `JAVA_TOOL_OPTIONS=-Xlog:class+load=info:file=<log>` (scratch init script) and grep
+  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05 run found nothing except vanilla's
+  own `LanServerPinger` on NeoForge.
+
+### NeoForge (`me.srrapero720.waterframes.neoforge`, `me.srrapero720.waterui.neoforge`)
+- `NeoForgePlatform`: built by the ServiceLoader inside the mod constructor; takes the mod bus from `ModList`, keeps one
+  `DeferredRegister` per registry (registered on the bus when created), queues payloads for
+  `RegisterPayloadHandlersEvent` (`registrar(DisplayNetwork.VERSION)`), registers the `PermissionNode`s on
+  `PermissionGatherEvent.Nodes` and answers through `PermissionAPI.getPermission`. `installed`/`version` read
+  `FMLLoader.getLoadingModList()` (safe from static initializers).
+- `WaterFramesNeoForge` (`@Mod`): `WaterFrames.init()`, commands, server `LevelEvent.Unload` → `DisplayTile.close`,
+  `PlayerLoggedInEvent` → `WaterFramesConfig.sync`.
+- `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
+  listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
+  `WaterFramesClient.renderers`, client commands, client `LevelEvent.Unload` → `DisplayList.release`,
+  `ClientPauseChangeEvent.Post` → `DisplayList.paused`, `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore`.
+- `WaterUINeoForge` (`@Mod(value = waterui, dist = CLIENT)`): `enqueueWork(WaterUI::bootstrap)` and the `UILoader`.
+
+### Fabric (`me.srrapero720.waterframes.fabric`, `me.srrapero720.waterui.fabric`)
+- `FabricPlatform`: registers on the spot (`Registry.register` into `BuiltInRegistries.REGISTRY.get(key)`), payload types
+  in `PayloadTypeRegistry.playS2C/playC2S`, serverbound receivers at once, clientbound ones recorded in `RECEIVERS`
+  (`Receiver(type, handler)`) for the client entry; `toChunk` walks `PlayerLookup.tracking`; `permission` = `granted` or
+  op level 2 (no Fabric permission API).
+- `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
+  → `WaterFramesConfig.sync`.
+- `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
+  through `BlockEntityRenderers::register`, client commands, pause watch on `START_CLIENT_TICK`,
+  `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` on disconnect).
+- `WaterUIFabric` (`client`, listed first): `WaterUI.bootstrap()` and a `UILoader` subclass implementing
+  `IdentifiableResourceReloadListener` (`waterui:documents`) for `ResourceManagerHelper`.
+- ⚠ Known Fabric gaps (no API there): redstone dust does not bend into a display, a remote does not drop shields, NeoForge's
+  render box culling is replaced by global rendering, and the permission API falls back to op levels.

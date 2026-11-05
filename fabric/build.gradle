@@ -1,0 +1,57 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap'
+}
+
+repositories {
+    exclusiveContent { // PARCHMENT; MODDEVGRADLE BRINGS ITS OWN, LOOM DOES NOT
+        forRepository { maven { url = 'https://maven.parchmentmc.org' } }
+        filter { includeGroupAndSubgroups 'org.parchmentmc' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:$mcversion"
+    // THE SAME NAMES AS THE OTHER MODULES: MOJANG MAPPINGS WITH THE PARCHMENT PARAMETERS OF gradle.properties
+    mappings loom.layered {
+        officialMojangMappings()
+        parchment("org.parchmentmc.data:parchment-${property('neoForge.parchment.minecraftVersion')}:${property('neoForge.parchment.mappingsVersion')}@zip")
+    }
+    modImplementation "net.fabricmc:fabric-loader:$fabricloaderversion"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:$fabricapiversion"
+
+    // WATERMEDIA V3 UNIVERSAL JAR PLUS ITS PREBUILT FFMPEG NATIVES
+    modImplementation "local:watermedia:$watermediaversion"
+    modRuntimeOnly "local:watermedia_binaries:$watermediabinariesversion"
+    // LOOM LEAVES THE WATERCONFIG NESTED IN WATERMEDIA PACKED IN DEV RUNS (FABRIC UNPACKS IT IN A REAL GAME)
+    runtimeOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
+}
+
+loom {
+    // FABRIC'S MIRROR OF THE COMMON ACCESS TRANSFORMER; BOTH FILES MUST OPEN THE SAME MEMBERS
+    accessWidenerPath = file('src/main/resources/waterframes.accesswidener')
+
+    // LOOM WRITES NO IDE RUN FOR A SUBPROJECT; THE IDE USES THE SHARED GRADLE TASK CONFIGS IN .run/
+    runs {
+        client {
+            runDirectory = rootProject.file('runs/fabric')
+        }
+        server {
+            runDirectory = rootProject.file('runs/fabric-server')
+        }
+    }
+}
+
+// THE ACCESS TRANSFORMER COMES ALONG WITH THE COMMON RESOURCES, FABRIC HAS NO USE FOR IT
+tasks.named('processResources', ProcessResources) {
+    exclude 'META-INF/accesstransformer.cfg'
+}
+
+publishMods {
+    file = tasks.named('remapJar').flatMap { it.archiveFile }
+    curseforge {
+        requires('fabric-api')
+    }
+    modrinth {
+        requires('fabric-api')
+    }
+}
