@@ -2,6 +2,7 @@
 - ⚙️ Every display kind now shares one block and one block entity class; its differences live in a single capabilities table
 - ⚙️ Removed outdated settings that did nothing anymore (the multimedia switch, the lag tick correction and the experimental playlist mode) together with the `/waterframes experiments` command; playlists are always on
 - ⚙️ Display commands sent by players are now checked on the server for permission and distance before they apply, and the network protocol changed with it
+- ✨ WaterFrames now also runs on Fabric (it needs Fabric API)
 - ✨ The display screen got a player pane: live preview with its status badge and the title on air, seek bar, playback, loop, mute and reload in one column
 - ✨ `/waterframes reload_all` now really reloads every display on screen
 - ✨ Displays play in stereo: the left and right channels come from the left and right edges of the picture
@@ -13,6 +14,7 @@
 - ✨ Remote control buttons now repeat while held down (volume, arrows and skip)
 - ✨ Every screen is now built from editable layout files, so resource packs can retheme and rearrange the GUIs
 - ✨ The Media tab now shows a live preview thumbnail of the media on air
+- 🛠️ Settings moved to `config/waterframes-server.toml` and `config/waterframes-client.toml`; server settings are no longer kept inside each world and every player gets them when joining
 - 🛠️ Displays freeze while the game is paused in singleplayer and resume where they were
 - 🛠️ A redstone signal that pauses a display no longer resumes one you paused by hand when the signal drops
 - 🛠️ Playlist changes the server refuses now tell you why, and the screen goes back to what the display really plays

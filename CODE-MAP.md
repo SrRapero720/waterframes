@@ -44,7 +44,11 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   - Run `gradle compileJava` after code changes (all three modules), `gradle removeSemicolonSpace` before finishing,
     `gradle build` only before a commit or release. Runs: `gradle :neoforge:runClient` (dir `run/`, test world),
     `:neoforge:runServer` (`runs/neoforge-server`), `:fabric:runClient` (`runs/fabric`), `:fabric:runServer`
-    (`runs/fabric-server`). Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one).
+    (`runs/fabric-server`). Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one), named
+    `waterframes-<LOADER>-mc<mc>-v<modversion>.jar` with the loader uppercase like every previous release.
+  - Releases: the local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the
+    `CURSEFORGE_TOKEN`/`MODRINTH_TOKEN` env vars) runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the
+    tokens into `.run/` (tracked). Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
   - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`NeoForge Client|Server`, `Fabric Client|Server`,
     each calling the matching task above, debuggable as is). ⚠ ModDevGradle IDE runs stay off (`disableIdeRun()`) and
     Loom writes none for a subproject: generated `Application` runs would duplicate them and go stale on layout changes.
@@ -261,7 +265,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   into `META-INF/neoforge.mods.toml`, `fabric.mod.json` and `pack.mcmeta`, and the jar manifest + stub excludes.
   `configure(loaders)` wires `commonJava`/`commonResources` (the loader `compileJava` compiles the common sources itself,
   `compileOnly project(':common')` is IDE visibility only) and the shared `publishMods` (CurseForge `834607`, Modrinth
-  `eBzFuVTM`, `dryRun = false`, changelog from `getChangelogText()` resolved at the root). `removeSemicolonSpace` walks
+  `eBzFuVTM`, `dryRun = false`, changelog from `getChangelogText()` resolved at the root; Modrinth version number =
+  project `version` = `<LOADER>-mc<mc>-v<modversion>`, display name `WF-<LOADER>/mc<mc>/v<modversion>`). `removeSemicolonSpace` walks
   `*/src/**/*.java`.
 - `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
   `compileOnly`, consumable `commonJava`/`commonResources`. `neoforge/build.gradle`: NeoForge `version`, the common AT,

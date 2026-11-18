@@ -21,7 +21,8 @@ subprojects {
     apply plugin: 'idea'
 
     base.archivesName = modid
-    version = "$project.name-mc$mcversion-v$modversion"
+    // UPPERCASE LOADER: THE JAR NAME AND THE MODRINTH VERSION NUMBER KEEP THE NAMING OF EVERY PREVIOUS RELEASE
+    version = "${project.name.toUpperCase()}-mc$mcversion-v$modversion"
     java.toolchain.languageVersion = JavaLanguageVersion.of(javaversion as int)
 
     repositories {
