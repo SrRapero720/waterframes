@@ -23,7 +23,7 @@
   },
   "accessWidener": "waterframes.accesswidener",
   "depends": {
-    "fabricloader": ">=${fabricloaderversion}",
+    "fabricloader": "${fabricloaderrange}",
     "minecraft": "${fabricmcrange}",
     "java": ">=${javaversion}",
     "fabric-api": "*",
