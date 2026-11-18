@@ -142,7 +142,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) and the comparator level (1..15 over the clock, neighbours updated on change).
   A chunk unload reaches `setRemoved` (`LevelChunk.clearAllBlockEntities`), which releases player and clock.
 - Persistence: `saveAdditional`/`loadAdditional` delegate to `DisplayData`; `getUpdateTag` is the full tag;
-  `handleUpdateTag` is not overridden (a client receiving data must never `setDirty`).
+  `handleUpdateTag` is not overridden (a client receiving data must never `setDirty`). `onlyOpCanSetNbt()` is true: data
+  copied onto the item never passed `canSave`, so only an operator places a display that brings its own.
 - ↪ Server-side change: mutate `data`, call `setDirty()`; the clock reconciles on the next tick.
 
 ### `DisplayData` (`common/block/data`)
@@ -411,7 +412,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   existing file of this machine whose MRL is FETCHING or loaded), `settle()` (judges at once, used by submit), tooltip
   explains empty, not-whitelisted or media only admins may set (`url.tooltip.local_path`, also the server's refusal).
   ⚠ `PlayerAPI.mrl` is a fetch job per text: `ask()` runs once per text, after it rested `SETTLE_TICKS` (10) or at once
-  for a paste (more than one character changed); links go through `PlayerAPI.mrl(URI)`, a path is looked up on disk once
+  for a paste (`PASTE_SIZE`, 8 or more characters changed in one tick); links go through `PlayerAPI.mrl(URI)`, a path is looked up on disk once
   and a share path (`\\`, `//`) never (it would freeze the game waiting for its server; write it as `file://server/share`).
 - `AnchorPicker`: 3x3 anchor grid painted from `POS_BASE`/`POS_ICON`; props `x`/`y` bake position names, events
   `onValueChange`/`onValueCommit` carry `x().name(), y().name()`.

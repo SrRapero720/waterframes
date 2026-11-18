@@ -23,6 +23,8 @@ public class UrlField extends InputText {
     // TICKS THE TEXT MUST REST BEFORE THE MEDIA API HEARS OF IT: EVERY ASK IS A FETCH JOB THAT CALLS THE SITE,
     // AND A LINK TYPED BY HAND WOULD FIRE ONE PER KEYSTROKE
     private static final int SETTLE_TICKS = 10;
+    // CHARACTERS A TEXT MUST GAIN OR LOSE IN ONE TICK TO COUNT AS A PASTE; A FAST HAND LANDS TWO OR THREE, NEVER THIS MANY
+    private static final int PASTE_SIZE = 8;
 
     // THE TEXT BEING JUDGED, HOW LONG IT RESTED AND THE MEDIA THE API ANSWERED FOR IT, ASKED ONCE PER TEXT
     private String watched;
@@ -65,10 +67,10 @@ public class UrlField extends InputText {
         super.tick();
         final String url = this.url();
         if (!Objects.equals(url, this.watched)) {
-            // A PASTE LANDS WHOLE AND IS JUDGED AT ONCE; TYPING MOVES ONE CHARACTER AT A TIME AND WAITS FOR THE REST
+            // A PASTE LANDS WHOLE AND IS JUDGED AT ONCE; TYPING MOVES A FEW CHARACTERS AT MOST AND WAITS FOR THE REST
             final int moved = Math.abs((url == null ? 0 : url.length()) - (this.watched == null ? 0 : this.watched.length()));
             this.watched = url;
-            this.rested = moved > 1 ? SETTLE_TICKS : 0;
+            this.rested = moved >= PASTE_SIZE ? SETTLE_TICKS : 0;
             this.asked = false;
             this.media = null;
         } else if (this.rested < SETTLE_TICKS) this.rested++;

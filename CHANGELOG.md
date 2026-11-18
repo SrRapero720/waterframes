@@ -6,6 +6,7 @@
   - The server no longer looks file paths up on its own disk
 - 🛠️ Fabric Loader 0.19 or newer is enough now
 - 🐛 Links written in upper case dodged the blacklist mode
+- 🐛 Creative players without operator rights could place a display that carried any saved link
 - 🐛 Typing a link by hand asked its site once per keystroke
 - 🐛 A failed upload showed its reason cut off inside the path box
 - 🐛 Rotated pictures vanished while part of them was still on screen

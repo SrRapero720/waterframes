@@ -460,6 +460,12 @@ public class DisplayTile extends BlockEntity {
         super.loadAdditional(nbt, registries);
     }
 
+    // DATA COPIED ONTO THE ITEM NEVER PASSED THE SAVE GATE: ONLY AN OPERATOR MAY PLACE A DISPLAY THAT BRINGS ITS OWN
+    @Override
+    public boolean onlyOpCanSetNbt() {
+        return true;
+    }
+
     // THE WHOLE DATA TRAVELS TO THE CLIENT, WHICH ONLY LOADS IT: A RENDER-ONLY LEVEL (CREATE CONTRAPTIONS)
     // CANNOT TAKE A DIRTY MARK, AND A CLIENT HAS NOTHING TO BROADCAST
     @Override

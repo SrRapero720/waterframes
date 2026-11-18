@@ -21,7 +21,6 @@ and the big difference with LittleFrames is **WATERFrAMES is fully designed to w
 - ⏱️ Easy to use and compatible with every mod
 
 ## 🧩 DEPENDENCIES
-- [CreativeCore](https://www.curseforge.com/minecraft/mc-mods/creativecore): GuiAPI and Networking
 - [WATERMeDIA](https://wwww.curseforge.com/minecraft/mc-mods/watermedia): Multimedia Support
 
 ## 🕹️ WANT A SERVER?
