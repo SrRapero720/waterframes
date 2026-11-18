@@ -32,8 +32,9 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
 
-import java.io.File;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -45,6 +46,8 @@ public final class WaterFrames {
     public static final String ID = "waterframes";
     public static final String NAME = "WATERFrAMES";
     public static final Logger LOGGER = LogManager.getLogger(ID);
+    // SCHEMES THAT LEAD TO A SITE; ANYTHING ELSE (A PATH, file:, jar:, WATERMEDIA'S water://local) READS THE VIEWER'S DISK OR SHARES
+    private static final Set<String> SITE_SCHEMES = Set.of("http", "https", "rtmp", "rtmps", "rtsp", "rtsps");
 
     // ==========================================================================
     // REGISTRY ENTRIES, IN DEPENDENCY ORDER: A LOADER MAY REGISTER EACH ONE THE MOMENT IT IS DECLARED
@@ -114,20 +117,14 @@ public final class WaterFrames {
         return Platform.INSTANCE.installed(modId);
     }
 
-    /**
-     * Checks if a URL string is valid for use with MRL.
-     * @param url the URL string to validate
-     * @return true if valid
-     */
-    public static boolean isValidUrl(String url) {
-        if (url == null || url.isEmpty()) return false;
-
-        // Local file check
-        File f = new File(url);
-        if (!f.isDirectory() && f.exists()) return true;
-
-        // Basic URL validation - let MRL handle detailed validation
-        return url.contains("://") || url.startsWith("water://");
+    /** Returns whether the text is a link to a site instead of a file on the viewer's disk or shares; nothing is looked up. */
+    public static boolean isLink(final String url) {
+        if (url == null) return false;
+        final String link = url.toLowerCase(Locale.ROOT);
+        // WATERMEDIA'S OWN PROTOCOL: remote AND global ARE ITS SERVERS, local IS A FILE OF WHOEVER PLAYS IT
+        if (link.startsWith("water://")) return link.startsWith("water://remote/") || link.startsWith("water://global/");
+        final int scheme = link.indexOf("://");
+        return scheme > 0 && SITE_SCHEMES.contains(link.substring(0, scheme));
     }
 
     public static double getDistance(DisplayTile tile, Position playerPos) {

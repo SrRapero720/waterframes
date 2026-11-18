@@ -576,7 +576,7 @@ public class DisplayData {
     // A REFUSED WRITE IS ANSWERED, NOT SWALLOWED: THE SENDER HEARS WHY AND GETS THE AUTHORITATIVE DATA
     // BACK, SO ITS SCREEN SNAPS OUT OF THE OPTIMISTIC STATE IT SHOWED WHILE THE PACKET TRAVELLED
     private static void reject(final DisplayTile tile, final Player player, final String url) {
-        final String key = url.isEmpty() || WaterFrames.isValidUrl(url) ? "waterframes.gui.url.tooltip.not_whitelisted" : "waterframes.gui.url.tooltip.invalid_url";
+        final String key = url.isEmpty() || WaterFrames.isLink(url) ? "waterframes.gui.url.tooltip.not_whitelisted" : "waterframes.gui.url.tooltip.local_path";
         player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
         tile.setDirty();
     }

@@ -78,6 +78,7 @@
     "waterframes.gui.url.tooltip.not_whitelisted": "URL 未列入白名单，无法保存",
     "waterframes.gui.url.tooltip.whitelist_warning": "警告：URL 白名单未启用",
     "waterframes.gui.url.tooltip.invalid_url": "警告：无效 URL",
+    "waterframes.gui.url.tooltip.local_path": "只有管理员可以使用本地文件或此类链接",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "纹理设置",

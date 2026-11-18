@@ -68,6 +68,7 @@
   "waterframes.gui.url.tooltip.not_whitelisted": "網址未列入白名單，無法儲存",
   "waterframes.gui.url.tooltip.whitelist_warning": "警告：未啟用網址白名單",
   "waterframes.gui.url.tooltip.invalid_url": "警告：無效的網址",
+  "waterframes.gui.url.tooltip.local_path": "只有管理員可以使用本機檔案或此類連結",
 
   "waterframes.gui.label.url": "網址",
   "waterframes.gui.label.texture_settings": "紋理設定",

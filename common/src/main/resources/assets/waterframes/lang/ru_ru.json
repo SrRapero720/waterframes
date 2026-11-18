@@ -78,6 +78,7 @@
     "waterframes.gui.url.tooltip.not_whitelisted": "URL-адрес не в белом списке. Сохранить невозможно.",
     "waterframes.gui.url.tooltip.whitelist_warning": "Предупреждение: Белый список URL-адресов не включен.",
     "waterframes.gui.url.tooltip.invalid_url": "Предупреждение: Недействительный URL-адрес.",
+    "waterframes.gui.url.tooltip.local_path": "Локальные файлы и ссылки такого типа могут использовать только администраторы.",
 
     "waterframes.gui.label.url": "URL-адрес",
     "waterframes.gui.label.texture_settings": "Настройки текстуры",

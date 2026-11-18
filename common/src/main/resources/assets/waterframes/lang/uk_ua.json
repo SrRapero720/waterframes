@@ -78,6 +78,7 @@
     "waterframes.gui.url.tooltip.not_whitelisted": "URL-адреса не в білому списку. Зберегти неможливо.",
     "waterframes.gui.url.tooltip.whitelist_warning": "Попередження: Білий список URL-адрес не включено.",
     "waterframes.gui.url.tooltip.invalid_url": "Попередження: Недійсна URL-адреса.",
+    "waterframes.gui.url.tooltip.local_path": "Локальні файли та посилання такого типу можуть використовувати лише адміністратори.",
 
     "waterframes.gui.label.url": "URL-адреса",
     "waterframes.gui.label.texture_settings": "Налаштування текстури",

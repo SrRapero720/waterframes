@@ -84,6 +84,7 @@
 	"waterframes.gui.url.tooltip.not_whitelisted": "URL non autorisée, impossible d’enregistrer",
 	"waterframes.gui.url.tooltip.whitelist_warning": "Avertissement : la liste blanche d’URL n’est pas activée",
 	"waterframes.gui.url.tooltip.invalid_url": "Avertissement : URL invalide",
+	"waterframes.gui.url.tooltip.local_path": "Seuls les administrateurs peuvent utiliser des fichiers locaux ou ce type de lien",
 	
 	"waterframes.gui.label.url": "URL",
 	"waterframes.gui.label.texture_settings": "Paramètres de texture",

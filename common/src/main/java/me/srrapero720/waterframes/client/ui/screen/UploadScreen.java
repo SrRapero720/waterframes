@@ -34,6 +34,7 @@ public class UploadScreen extends Dialog {
 
     // RESOLVED FROM dialogs/upload.ui ON EVERY init(); THE FORMAT OWNS THE CHROME, JAVA ONLY WIRES BEHAVIOUR
     private Text title;
+    private Text error;
     private Button confirm;
     private InputText path;
     // TRUE ONLY AFTER init() RESOLVED EVERY WIDGET, SO A BROKEN DOCUMENT NEVER NPEs A LATER PATH (H4)
@@ -52,10 +53,11 @@ public class UploadScreen extends Dialog {
         this.onUploaded = onUploaded;
         // ONE-LINE GATES REGISTER FOR THE INSTANCE'S LIFE (§5.6); THE STATEFUL confirm_enabled AND THE
         // HOT progress_value KEEP THEIR ANNOTATED METHODS
-        this.registerVar("path_visible", () -> status == null || failed);
-        this.registerVar("progress_visible", () -> status != null && !failed);
-        this.registerVar("browse_enabled", () -> !browsing && status == null);
-        this.registerVar("path_enabled", () -> !failed);
+        this.registerVar("path_visible", () -> this.status == null);
+        this.registerVar("progress_visible", () -> this.status != null && !this.failed);
+        this.registerVar("browse_enabled", () -> !this.browsing && this.status == null);
+        this.registerVar("entry_visible", () -> !this.failed);
+        this.registerVar("error_visible", () -> this.failed);
         this.registerUIEvent("confirm", () -> { if (wired) this.confirm(); });
     }
 
@@ -78,12 +80,13 @@ public class UploadScreen extends Dialog {
         this.wired = false;
 
         this.title = (Text) this.get(WaterFrames.asResource("upload/title"));
+        this.error = (Text) this.get(WaterFrames.asResource("upload/error"));
         this.confirm = (Button) this.get(WaterFrames.asResource("upload/confirm"));
         this.path = (InputText) this.get(WaterFrames.asResource("upload/path"));
         Button browse = (Button) this.get(WaterFrames.asResource("upload/browse"));
         ProgressBar progress = (ProgressBar) this.get(WaterFrames.asResource("upload/progress"));
         // A BROKEN dialogs/upload.ui LEAVES A LOOKUP NULL; NAME THE FIRST MISSING id AND SKIP THE WIRING (S7)
-        String missing = title == null ? "upload/title" : confirm == null ? "upload/confirm" : path == null ? "upload/path"
+        final String missing = this.title == null ? "upload/title" : this.error == null ? "upload/error" : this.confirm == null ? "upload/confirm" : this.path == null ? "upload/path"
                 : progress == null ? "upload/progress" : browse == null ? "upload/browse" : null;
         if (missing != null) {
             LOGGER.error("upload screen missing id '{}', skipping wiring", missing);
@@ -93,10 +96,7 @@ public class UploadScreen extends Dialog {
 
         // init() RE-RUNS ON RESIZE: THE REBUILT CHROME MUST REGAIN THE STATE ITS UPLOAD LIFECYCLE IMPLIES
         if (failed) {
-            this.title.text(translatable("waterframes.gui.upload.failed"));
-            this.title.color(Palette.RED_BORDER);
-            this.path.text(status != null && status.error() != null ? status.error() : "");
-            this.confirm.text(Component.translatable("waterframes.gui.upload.accept"));
+            this.showFailure();
         } else if (uploaded != null) {
             this.confirm.text(Component.translatable("waterframes.gui.upload.add"));
         }
@@ -150,6 +150,16 @@ public class UploadScreen extends Dialog {
         this.dirty();
     }
 
+    // THE REASON GOES TO ITS OWN WRAPPED TEXT (AND WHOLE TO ITS TOOLTIP): A ONE-LINE FIELD CUT IT AFTER A FEW WORDS
+    private void showFailure() {
+        final Component reason = Component.literal(this.status != null && this.status.error() != null ? this.status.error() : "");
+        this.title.text(translatable("waterframes.gui.upload.failed"));
+        this.title.color(Palette.RED_BORDER);
+        this.error.text(reason);
+        this.error.tooltip(List.of(reason));
+        this.confirm.text(Component.translatable("waterframes.gui.upload.accept"));
+    }
+
     /** An upload in flight has nowhere to go back to, so the panel stays put until it lands. */
     @UIVar("closeable")
     @Override
@@ -173,10 +183,7 @@ public class UploadScreen extends Dialog {
         if (status.failed()) {
             if (failed) return;
             this.failed = true;
-            this.title.text(translatable("waterframes.gui.upload.failed"));
-            this.title.color(Palette.RED_BORDER);
-            this.path.text(status.error() == null ? "" : status.error());
-            this.confirm.text(Component.translatable("waterframes.gui.upload.accept"));
+            this.showFailure();
             this.dirty();
             return;
         }

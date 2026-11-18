@@ -78,6 +78,7 @@
     "waterframes.gui.url.tooltip.not_whitelisted": "URLがホワイトリストに登録されていないため、保存できません",
     "waterframes.gui.url.tooltip.whitelist_warning": "警告: URLホワイトリストが無効です",
     "waterframes.gui.url.tooltip.invalid_url": "警告: 無効なURLです",
+    "waterframes.gui.url.tooltip.local_path": "ローカルファイルやこの種類のリンクを使用できるのは管理者のみです",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "テクスチャ設定",

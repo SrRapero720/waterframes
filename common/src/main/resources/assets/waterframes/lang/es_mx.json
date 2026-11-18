@@ -85,6 +85,7 @@
     "waterframes.gui.url.tooltip.not_whitelisted": "URL no permitida, no se puede guardar",
     "waterframes.gui.url.tooltip.whitelist_warning": "Advertencia: Whitelist de las URL no activada",
     "waterframes.gui.url.tooltip.invalid_url": "Aviso: URL invalida",
+    "waterframes.gui.url.tooltip.local_path": "Solo los administradores pueden usar archivos locales o este tipo de enlace",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "Ajustes de texturas",
