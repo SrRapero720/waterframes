@@ -1,3 +1,17 @@
+# 📦 RELEASE 3.0.0.2 (ALPHA)
+- ⚙️ `WaterFrames.isValidUrl` is now `isLink` and never checks the disk
+- 🛠️ Displays out of sight and hearing range stop playing on your side and catch up when you come back, so many of them in one place no longer overload the game
+- 🛠️ The whitelist takes IP addresses, `localhost` and machine names, however their letters are capitalised
+- 🛠️ Players can only set web and streaming links (`http`, `https`, `rtmp`, `rtsp`) and WATERMeDIA uploads; local files and any other kind of link are for admins
+  - The server no longer looks file paths up on its own disk
+- 🛠️ Fabric Loader 0.19 or newer is enough now
+- 🐛 Links written in upper case dodged the blacklist mode
+- 🐛 Typing a link by hand asked its site once per keystroke
+- 🐛 A failed upload showed its reason cut off inside the path box
+- 🐛 Rotated pictures vanished while part of them was still on screen
+- 🐛 Displays stayed black after their link expired, and reload could not bring them back
+- 🐛 Displays given a plain file path never played
+
 # 📦 RELEASE 3.0.0.1 (ALPHA)
 - ⚙️ Every display kind now shares one block and one block entity class; its differences live in a single capabilities table
 - ⚙️ Removed outdated settings that did nothing anymore (the multimedia switch, the lag tick correction and the experimental playlist mode) together with the `/waterframes experiments` command; playlists are always on
