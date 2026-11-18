@@ -60,7 +60,7 @@ public final class SourceRow {
     // THE ACTIVE MEDIA MIRRORS THE REAL PIPELINE: THE MRL WHILE IT RESOLVES, THE PLAYER AFTERWARDS.
     // FOR A TICK AFTER A PICK THE TILE STILL POINTS AT THE PREVIOUS ONE, WHICH WOULD FLASH ITS TITLE HERE
     private MRL media() {
-        if (this.playing() && tile.mrl != null && tile.mrl.uri().toString().equals(entry.url())) return tile.mrl;
+        if (this.playing() && this.tile.mrl != null && this.entry.url().equals(this.tile.mrlUrl)) return this.tile.mrl;
         return this.mrl;
     }
 

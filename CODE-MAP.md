@@ -3,8 +3,9 @@
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
 behavior, API, layout or rules, update the matching section (never leave it describing the old code).
 Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`), multiloader since 2026-11-04 on branch `1.21.1` (Minecraft 1.21.1,
-NeoForge 21.1.244, Fabric Loader 0.20.1 + Fabric API 0.116.17, WaterMedia 3.0.0, WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21
-toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are exact; line numbers are omitted on purpose.
+NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.0,
+WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are
+exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ## 0. Project declarations
@@ -119,11 +120,21 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   ticks but clocks run on wall time, so every running session is paused and shipped at once and remembered in `HELD`;
   on resume exactly those are resumed and shipped again (a display outside simulation distance never ticks).
   `close(level)` runs when a server level unloads (loader hook in both entries).
-- Client: `requestDisplay()` rebuilds `mrl` when the url changes and drops the player when the url or the source index
-  changes; it creates `Display` once `mrl.status().loaded()` and replays `pendingSync` into it. `sync(byte[])` stores the
-  snapshot and forwards it to `follower()`; `loadAdditional` clears `pendingSync` when the media key changed (the
-  server sends the data before the new clock speaks). `reload()` refetches the MRL and drops the player.
-  `openScreen(remote)` is client-only with no server caller.
+- Client: `requestDisplay()` rebuilds `mrl` when the url changes (compared against the public `mrlUrl`, the text it was
+  asked with: a plain path resolves into another URI) and drops the player when the url or the source index changes; it
+  creates `Display` once `mrl.status().loaded()` and replays `pendingSync` into it. `sync(byte[])` stores the snapshot and
+  forwards it to `follower()`; `loadAdditional` clears `pendingSync` when the media key changed (the server sends the
+  data before the new clock speaks). `openScreen(remote)` is client-only with no server caller.
+  - Reach gate: without `watched` (set by `DisplayScreen` while it is up) and outside `Display.reaches(tile, open)` the
+    tile holds no player and asks no MRL, so far displays decode nothing and call no site; the server clock keeps the
+    time, the player opened on the way back follows it. ⚠ A viewer out of reach reports no duration either.
+  - Link lifecycle: an `EXPIRED`/`FORGOTTEN` MRL is reloaded before a player opens or once the player `isBroken()`, at
+    most once per `RELOAD_COOLDOWN_TICKS` (1200); a link still `EXPIRED` right after that reload plays as it is (a client
+    clock ahead of the site's would otherwise refetch forever). `ERROR`/`BLOCKED` wait for a reload by hand, also once
+    WaterMedia forgot them (`mrlFailed`). `reload()` keeps the handle `MRL.reload()` returns (a forgotten MRL is
+    replaced) and drops the player.
+- `renderBounds()`: world AABB of the picture as drawn (render box + `growSize` + the display rotation, with the
+  renderer's own quaternion); feeds the frustum culling hook. ↪ Use it instead of `getRenderBox().aabb(pos)`.
 - Controls: `setActive`, `setMute`, `setPause`, `setStop`, `volumeUp/Down` (5 steps), `nextUrl`, `prevUrl`, `loop`,
   `seek(ms)`, `skip(delta)` (`SKIP_MS` = 5000), `position(h, v)`. ⚠ The `clientSide` flag is a literal, not a side check:
   true sends to the server, false applies on the server and pushes to the chunk.
@@ -172,7 +183,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 ### `WaterFrames` and `WaterFramesClient`
 - `WaterFrames` (final): common entry. `init()` (called by both loader entries: version log, `WaterFramesConfig.init`,
   `DisplayNetwork.init`), `ID`, `NAME`, `LOGGER`, `asResource(path)`, `isInstalled(modId)` (`Platform.installed`),
-  `isValidUrl(url)` (existing local file or `://`), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien
+  `isLink(url)` (a link to a site: `http(s)`, `rtmp(s)`, `rtsp(s)` and `water://remote|global`; paths, `file:`,
+  `water://local` and any other scheme are not; never touches the disk), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien
   Skies, then plain), `deltaFrames()`, `tileType(caps)`. ↪ Every reach check goes through `getDistance`.
 - Registry entries are `Supplier`s from `Platform.register`, declared in dependency order (data component `remote`,
   blocks `frame|tv_box|big_tv|tv|projector` = `DisplayBlock.of(caps)`, five tile types `TILE_*` kept per kind so saved
@@ -195,7 +207,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `useMasterModeRedstone()`; `remote_control.distance` 32 `maxRcDis()`; `permissions.usePermissionsAPI` false,
   `usableInAdventureMode` false, `usableInSurvivalMode` true, `usableForAnyone` true, `allowSaving` true,
   `usableRemote` true, `usableRemoteBinding` true; `permissions.whitelist.enable` true, `blacklistMode` false, `urls`
-  (34 hosts, `HOSTS_PATTERN`). The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
+  (34 hosts, filtered by `Host`). The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
   refuse NaN, infinities and negatives.
 - Client keys: `overrideConfig.enable`, `overrideConfig.keepRendering`, `overrideConfig.shaderMode` (`shaderMode()`,
   `shaderMode(boolean)` marks the client spec dirty), `soundEngineIntegration` true (`soundIntegration()`).
@@ -205,15 +217,24 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   the local values aside once and `apply`s through `set0` (spec limits re-validated); skipped with an integrated server
   (it shares the very fields). `restore()` on disconnect (loader hook) gives the local values back.
 - Permission model: `isOwner` (hard-coded maintainer names, kept on purpose), `isAdmin` (owner, op 4, or the singleplayer
-  owner on both sides), `canSave(player, url)`, `canInteractBlock(player, block)`, `canInteractRemote`, `canBindRemote`,
+  owner on both sides), `canSave(player, url)` (empty clears; a `WaterFrames.isLink` text is judged by the whitelist;
+  anything else reads the viewer's disk or shares, so only admins or `whitelist.bypass` may set it and ⚠ it is never
+  looked up on disk: a share path would make the server call out), `canInteractBlock(player, block)`,
+  `canInteractRemote`, `canBindRemote`,
   and `canControl(ServerPlayer, tile)`: same level, within `max(maxRcDis, reach + 3)`, then `canInteractBlock` or a
   bound remote in either hand with `canInteractRemote`. ⚠ With the permissions API on, every `can*` answers
   optimistically on the client (the handler only exists on the server); the answer comes from `Platform.permission`
   (NeoForge `PermissionAPI`, Fabric: granted default or op level 2). Nodes (`Permission` enum): `waterframes.displays.save|interact|
   interact.frame|interact.projector|interact.tv`, `remote.interact`, `remote.bind`, `whitelist.bypass`.
-- Whitelist: `isWhiteListed(url)` (off → true, `water://` → true, no host → false, host suffix match honours
-  `blacklistMode`), `addOnWhitelist(server, host)` (validates against `HOSTS_PATTERN`, false otherwise),
-  `removeOnWhitelist(server, host)`, `toggleWhitelist(server)`: each marks the spec dirty and resyncs every player.
+- Whitelist: `isWhiteListed(url)` (off → true, not an `isLink` text → false, `water://remote|global` → true, unreadable
+  host → false in both modes, host suffix match at a dot boundary honours `blacklistMode`; the list is compared through
+  the volatile `Sites` snapshot, rebuilt when the config list or its hash changes), `addOnWhitelist(server, host)` (stores the canonical form, false
+  when the text names no host), `removeOnWhitelist(server, host)` (matches by canonical form), `toggleWhitelist(server)`:
+  each marks the spec dirty and resyncs every player. Private `host(text)` is the one canonical form (lowercase ASCII via
+  `IDN`, no brackets or trailing dot, IPv6 in full, IPv4-mapped as IPv4): domain names, single-label machine names
+  (`localhost`, underscores allowed), IPv4 and IPv6; a numeric last label (`127.1`, `2130706433`, `0x7f.1`) is refused as
+  a disguised address. ⚠ It never asks the DNS (only bracketed literals reach `InetAddress`). The `Host` filter of the
+  config list and both commands share it.
 
 ### `DisplayNetwork` and packets (`common/network`)
 - `VERSION = "7"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
@@ -284,7 +305,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   used to open the first group itself; vanilla does not). ⚠ A Minecraft update must re-check these first.
 - `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`); `watermedia`
   required BOTH, ordering AFTER. `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
-  `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabric-api` and
+  `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabricloader`
+  (`fabricloaderrange`, the oldest loader accepted; the build runs on `fabricloaderversion`), `fabric-api` and
   `watermedia` (`fabricwatermediarange`), suggests `watervision`.
 
 ## 4. Client display, render and sound (`client/display`, `client/rendering`, `client/sound`)
@@ -302,6 +324,10 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   projectors, centred for vertical frames; mono media plays the same signal on both). A refused side drops the pair and
   retries every 20 ticks; without sinks the single source plays centred. Needs MASTER and RECORDS above zero.
   Integration off: direct `mute`/`volume` with `rangedVol` on the primary only (muted players get no gain updates).
+- `reaches(tile, open)` (static): whether the camera (the player before the first frame) stands within
+  `max(renderDistance, maxVolumeDistance) + projectionDistance + the larger side of the picture (its speakers sit at the
+  edges) + REACH_SLACK (2)`, plus `REACH_MARGIN` (8) while a player is open so pacing along the edge reopens nothing.
+  `DisplayTile.requestDisplay` is its only caller.
 - Queries: `player()`, `sourceIndex()`, `tile()`, `width()/height()`, `texture()` (0 and negatives → -1),
   `textureId()`, `time()`, `duration()`, `canTick()`, `canRender()`, status predicates, `status()`, `isReleased()`.
   `release()` is idempotent and catches a dying backend. Gain helpers `rangedVol`, `soundVol(ranged)`, `falloffVol`
@@ -316,7 +342,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 ### `DisplayRenderer`
 - `BlockEntityRenderer<DisplayTile>`: culls by distance from the projected anchor (block centre + normal *
   `projectionDistance`), `shouldRenderOffScreen` always (vanilla would cull a picture with its block section; NeoForge
-  still frustum-culls by the `getRenderBoundingBox` loader hook, from `getRenderBox()`). Draws
+  still frustum-culls by the `getRenderBoundingBox` loader hook, from `tile.renderBounds()`). Draws
   one quad (both faces for `renderBothSides`, back face for projectors) rotated by `-data.rotation` around the facing
   normal, grown by `caps.growSize()` on the `growMax` side, full bright, colour = brightness, alpha = alpha. Render
   type: `entityTranslucentCull` under `shaderMode`, else the memoized `BLOCK_TRANSLUCENT_CULL_CUSTOM_TEXTURE`.
@@ -381,8 +407,12 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - `SourceRow(tile, entry)`: one model per playlist entry, resolves its MRL once, memoizes title/byline/duration/
   thumbnail on the `Source`/`Metadata` references (`@UIVar title|byline|duration_text|thumbnail`), `sourceCount()`,
   `missing()`; static `statusIcon`/`describe` feed the transport badge (keep both switches in sync).
-- `UrlField extends InputText` (tag `UrlField`): `url()`, `valid()` (absolute URI, then the MRL is FETCHING or loaded;
-  cached per tick), tooltip explains empty or not-whitelisted.
+- `UrlField extends InputText` (tag `UrlField`): `url()`, `valid()` (a link with an authority, a `file:` link or an
+  existing file of this machine whose MRL is FETCHING or loaded), `settle()` (judges at once, used by submit), tooltip
+  explains empty, not-whitelisted or media only admins may set (`url.tooltip.local_path`, also the server's refusal).
+  ⚠ `PlayerAPI.mrl` is a fetch job per text: `ask()` runs once per text, after it rested `SETTLE_TICKS` (10) or at once
+  for a paste (more than one character changed); links go through `PlayerAPI.mrl(URI)`, a path is looked up on disk once
+  and a share path (`\\`, `//`) never (it would freeze the game waiting for its server; write it as `file://server/share`).
 - `AnchorPicker`: 3x3 anchor grid painted from `POS_BASE`/`POS_ICON`; props `x`/`y` bake position names, events
   `onValueChange`/`onValueCommit` carry `x().name(), y().name()`.
 - `ScreenWidgets.register()` registers both tags in `UIRegistry` at client setup (`UrlField` inherits `InputText`).
@@ -392,8 +422,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `arrowUp|Down|Left|Right|Center`, `reload`, `play`, `pause`, `stop`, `volumeUp|Down`, `channelUp|Down`, `rewind`,
   `fastForward`. Closes when the tile is removed.
 - Search: `search/query`, `search/notice`, `search/results` (`ParentList` of `dialogs/search_result`); `search` event,
-  `pick(id, key)` by name; `PlatformAPI.search` drained on tick. Upload: `upload/path|progress|browse|confirm`, browse
-  through `TinyFileDialogs` on a daemon thread, `NetworkAPI.upload`, result handed to `DisplayScreen.append`.
+  `pick(id, key)` by name; `PlatformAPI.search` drained on tick. Upload: `upload/path|progress|browse|confirm|error`,
+  browse through `TinyFileDialogs` on a daemon thread, `NetworkAPI.upload`, result handed to `DisplayScreen.append`; a
+  failure swaps the entry row (`entry_visible`) for the wrapped `upload/error` text (`error_visible`, whole in its tooltip).
 
 ### Documents
 - `display_preview.ui`: the live screen. Left: `ParentTab display/tabs` full height. Right: 120 px column with a 68 px

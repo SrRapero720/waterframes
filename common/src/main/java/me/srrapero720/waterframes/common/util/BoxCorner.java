@@ -14,6 +14,8 @@ public enum BoxCorner {
     WDN(Facing.WEST, Facing.DOWN, Facing.NORTH),
     WDS(Facing.WEST, Facing.DOWN, Facing.SOUTH);
 
+    public static final BoxCorner[] VALUES = values();
+
     public final Facing x;
     public final Facing y;
     public final Facing z;

@@ -46,7 +46,7 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayTile> {
 
     // LOADER HOOK (NEOFORGE IBlockEntityRendererExtension): FRUSTUM CULLING BY THE PICTURE. A PLAIN METHOD ON FABRIC
     public AABB getRenderBoundingBox(DisplayTile tile) {
-        return tile.getRenderBox().aabb(tile.getBlockPos());
+        return tile.renderBounds();
     }
 
     @Override

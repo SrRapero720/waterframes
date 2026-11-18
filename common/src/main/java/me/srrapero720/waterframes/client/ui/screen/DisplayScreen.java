@@ -99,7 +99,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     // ROW CACHE OWNED ACROSS RE-INITS: A FRESH list RE-ADOPTS IT SO A PREVIEW PLAYER OUTLIVES A RESIZE (§10.6)
     private final ParentList.RowStore rowStore = new ParentList.RowStore();
 
-    // CACHED ONCE PER TICK FOR THE LIVE BINDINGS; field.valid() TRIGGERS PlayerAPI.mrl(), SO IT RUNS ONCE NOT THREE TIMES
+    // CACHED ONCE PER TICK FOR THE LIVE BINDINGS, WHICH READ THEM SEVERAL TIMES A FRAME
     private boolean cachedLink;
     private boolean cachedQuery;
 
@@ -337,6 +337,9 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
 
     @Override
     protected void build() {
+        // THE PREVIEW, THE BADGE AND THE PICKERS READ THE PLAYER: IT STAYS ALIVE WHILE THIS SCREEN IS UP, HOWEVER
+        // SHORT THE DISPLAY REACHES
+        this.tile.watched = true;
         // WIDGETS RESOLVE FIRST, ALWAYS: A BROKEN DOCUMENT NULLS EVERY FIELD SO flush() NEVER READS A
         // DISCONNECTED KNOB; A PACK DROPPING AN id LEAVES ITS PATCH SECTION CONTRIBUTING NOTHING (H4)
         this.widthField = this.get(WaterFrames.asResource("render/width")) instanceof Stepper s ? s : null;
@@ -455,7 +458,8 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
 
     public void submit() {
         if (field == null) return;
-        if (field.valid()) this.append();
+        // THE FIELD HOLDS ITS VERDICT BACK WHILE THE TEXT IS BEING TYPED; A SUBMIT SETTLES IT ON THE SPOT
+        if (field.settle()) this.append();
         else this.openDialog(new SearchScreen(field.text(), this::append));
     }
 
@@ -728,7 +732,8 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         if (field == null || list == null) return;
         this.cachedLink = field.valid();
         String text = field.text().trim();
-        this.cachedQuery = !text.isEmpty() && !text.contains("/");
+        // A PATH OF THIS MACHINE MAY HOLD NO SLASH AT ALL (C:\video.mp4): ONCE IT IS VALID MEDIA IT IS NOT A SEARCH
+        this.cachedQuery = !this.cachedLink && !text.isEmpty() && !text.contains("/");
         this.expand();
         this.list.playing(this.playingEntry());
     }
@@ -771,6 +776,8 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     protected void closed() {
         // THE ROW PREVIEW PLAYERS ARE RELEASED BY THE TREE DISPOSE CASCADE (ParentList OWNS ITS ROW STORE, §10.6);
         // THE STORE BELT ONLY COVERS ONE ORPHANED BY A BROKEN RE-INIT, A SECOND DISPOSE IS A NO-OP
+        // FIRST OF ALL: A THROW BELOW MUST NOT LEAVE THE DISPLAY PINNED ALIVE FOR GOOD
+        this.tile.watched = false;
         this.flush();
         this.rowStore.dispose();
     }

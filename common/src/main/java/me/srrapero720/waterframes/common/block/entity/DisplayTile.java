@@ -24,6 +24,8 @@ import me.srrapero720.waterframes.common.network.packets.PreviousPacket;
 import me.srrapero720.waterframes.common.network.packets.SeekPacket;
 import me.srrapero720.waterframes.common.network.packets.VolumePacket;
 import me.srrapero720.waterframes.common.util.AlignedBox;
+import me.srrapero720.waterframes.common.util.BoxCorner;
+import me.srrapero720.waterframes.common.util.Facing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -37,8 +39,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.watermedia.api.player.MRL;
 import org.watermedia.api.player.MediaPlayer;
 import org.watermedia.api.player.PlayerAPI;
@@ -63,6 +68,8 @@ public class DisplayTile extends BlockEntity {
 
     // A VIEWER REPORT SHORTER THAN THIS IS NOISE OR A FORGERY, NO MEDIA ENDS THAT FAST
     private static final long MIN_REPORT_MS = 100;
+    // TICKS BETWEEN TWO RELOADS A TILE ASKS ON ITS OWN: A LINK THAT KEEPS COMING BACK STALE MUST NOT HAMMER ITS SITE
+    private static final int RELOAD_COOLDOWN_TICKS = 1_200;
 
     // EVERY SERVER TILE WITH A LIVE SESSION, AND THE ONES THE PAUSE MENU FROZE; SERVER THREAD ONLY
     private static final Set<DisplayTile> SESSIONS = new HashSet<>();
@@ -72,6 +79,13 @@ public class DisplayTile extends BlockEntity {
     public final DisplayCaps caps;
     public MRL mrl;
     public Display display;
+    /** A settings screen is open on this display, so its player stays alive wherever the viewer stands. */
+    public boolean watched;
+    /** The text {@link #mrl} was asked with; a path resolves into another URI, so the URI cannot tell whether the media changed. */
+    public String mrlUrl;
+    // WHETHER THE LINK LAST ENDED IN A FAILURE, AND THE GAME TIME OF THE LAST RELOAD THE TILE ASKED ON ITS OWN
+    private boolean mrlFailed;
+    private long reloadedAt = -RELOAD_COOLDOWN_TICKS;
     private boolean released;
     // LAST SESSION SNAPSHOT HEARD ON THIS CLIENT, SO A PLAYER BORN BETWEEN TWO HEARTBEATS STARTS AT ONCE
     private byte[] pendingSync;
@@ -188,15 +202,39 @@ public class DisplayTile extends BlockEntity {
             return null;
         }
 
-        if (this.mrl == null || !this.mrl.uri().toString().equals(url)) {
-            this.mrl = PlayerAPI.mrl(url);
+        // A DISPLAY NOBODY SEES OR HEARS FROM HERE HOLDS NO PLAYER AND ASKS ITS SITE NOTHING. THE SESSION CLOCK LIVES ON
+        // THE SERVER, SO THE PLAYER OPENED ON THE WAY BACK LANDS WHERE THE MEDIA IS BY THEN
+        if (!this.watched && !Display.reaches(this, this.display != null)) {
             this.cleanDisplay();
+            return null;
+        }
+
+        if (this.mrl == null || !url.equals(this.mrlUrl)) {
+            this.mrl = PlayerAPI.mrl(url);
+            this.mrlUrl = url;
+            this.mrlFailed = false;
+            this.reloadedAt = -RELOAD_COOLDOWN_TICKS;
+            this.cleanDisplay();
+        }
+
+        // A LINK THAT WENT STALE IS ASKED AGAIN, BEFORE ITS PLAYER OPENS OR ONCE THE PLAYER BROKE ON IT, AND NO MORE THAN
+        // ONCE PER COOLDOWN. A FAILED ONE WAITS FOR A RELOAD BY HAND, ALSO AFTER WATERMEDIA FORGOT IT: THE SITE SAID NO
+        final MRL.Status status = this.mrl.status();
+        if (status.failed()) this.mrlFailed = true;
+        else if (status.loaded()) this.mrlFailed = false;
+        final boolean cooled = this.level.getGameTime() - this.reloadedAt >= RELOAD_COOLDOWN_TICKS;
+        final boolean stale = status == MRL.Status.EXPIRED || status == MRL.Status.FORGOTTEN && !this.mrlFailed;
+        if (stale && cooled && (this.display == null || this.display.isBroken())) {
+            this.reloadedAt = this.level.getGameTime();
+            this.reload();
         }
 
         // ONE MEDIA HOLDS SEVERAL SOURCES, AND MOVING BETWEEN THEM IS A NEW PLAYER JUST THE SAME
         if (this.display != null && this.display.sourceIndex() != this.data.getSource()) this.cleanDisplay();
 
-        if (this.display == null && this.mrl.status().loaded()) {
+        // A LINK STILL EXPIRED RIGHT AFTER BEING ASKED AGAIN IS AS FRESH AS IT GETS (THIS CLOCK RUNS AHEAD OF THE
+        // SITE'S): IT PLAYS AS IT IS INSTEAD OF BEING ASKED FOREVER
+        if (this.display == null && (this.mrl.status().loaded() || status == MRL.Status.EXPIRED && !cooled)) {
             this.display = new Display(this);
             // A SNAPSHOT HEARD BEFORE THE PLAYER EXISTED IS ITS ONLY WAY TO START BEFORE THE NEXT HEARTBEAT
             final MediaPlayer follower = this.display.player();
@@ -221,7 +259,8 @@ public class DisplayTile extends BlockEntity {
 
     /** Refetches the media and drops the player, so the next tick rebuilds it from the fresh sources. */
     public void reload() {
-        if (this.mrl != null) this.mrl.reload();
+        // THE ACTIVE HANDLE COMES BACK: A FORGOTTEN MRL IS REPLACED BY A FRESH ONE
+        if (this.mrl != null) this.mrl = this.mrl.reload();
         this.cleanDisplay();
     }
 
@@ -279,6 +318,34 @@ public class DisplayTile extends BlockEntity {
 
     public AlignedBox getRenderBox() {
         return this.caps.box(this, this.getDirection(), this.getAttachedFace());
+    }
+
+    /** World bounds of the picture as it is drawn: the render box, grown the way the renderer grows it and turned by the display rotation. */
+    public AABB renderBounds() {
+        final AlignedBox box = this.getRenderBox();
+        final Facing facing = Facing.of(this.caps.invertedFace(this) ? this.getDirection().getOpposite() : this.getDirection());
+        // THE RENDERER PUSHES THE PICTURE OFF ITS BOX BY THIS MUCH, TOWARDS ONE SIDE OR THE OTHER DEPENDING ON THE KIND
+        box.min(facing.axis, box.min(facing.axis) - this.caps.growSize());
+        box.max(facing.axis, box.max(facing.axis) + this.caps.growSize());
+        final BlockPos pos = this.getBlockPos();
+        if (this.data.rotation == 0) return box.aabb(pos);
+
+        // THE PICTURE TURNS AROUND THE BLOCK CENTRE ON ITS FACING, WITH THE VERY QUATERNION THE RENDERER USES: THE BOUNDS
+        // ARE THOSE OF THE EIGHT TURNED CORNERS, OR THE FRUSTUM WOULD CULL A TURNED PICTURE BY ITS UNTURNED BOX
+        final Quaternionf turn = facing.rotation((float) Math.toRadians(-this.data.rotation));
+        final Vector3f corner = new Vector3f();
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+        for (final BoxCorner it: BoxCorner.VALUES) {
+            corner.set(box.edge(it.x) - 0.5f, box.edge(it.y) - 0.5f, box.edge(it.z) - 0.5f).rotate(turn);
+            minX = Math.min(minX, corner.x);
+            minY = Math.min(minY, corner.y);
+            minZ = Math.min(minZ, corner.z);
+            maxX = Math.max(maxX, corner.x);
+            maxY = Math.max(maxY, corner.y);
+            maxZ = Math.max(maxZ, corner.z);
+        }
+        return new AABB(pos.getX() + 0.5 + minX, pos.getY() + 0.5 + minY, pos.getZ() + 0.5 + minZ, pos.getX() + 0.5 + maxX, pos.getY() + 0.5 + maxY, pos.getZ() + 0.5 + maxZ);
     }
 
     /** Pushes the data to disk and to every client watching the block. */

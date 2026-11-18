@@ -7,10 +7,12 @@ import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import me.srrapero720.waterframes.common.network.packets.MediaReportPacket;
 import me.srrapero720.waterframes.common.util.AlignedBox;
 import me.srrapero720.waterframes.common.util.Axis;
+import me.srrapero720.waterframes.common.util.Facing;
 import org.watermedia.api.player.ALEngine;
 import org.watermedia.api.player.MRL;
 import org.watermedia.api.player.MediaPlayer;
 import org.watermedia.api.player.PlayerAPI;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -29,6 +31,10 @@ import java.util.Locale;
 
 public class Display extends AbstractTexture {
     private static final Marker IT = MarkerManager.getMarker("Display");
+    // THE DISTANCE IS TAKEN TO THE BLOCK CORNER AND THE AUDIO FADES OUT ONE BLOCK PAST ITS RANGE
+    private static final int REACH_SLACK = 2;
+    // BLOCKS A VIEWER MAY STEP PAST THE REACH BEFORE AN OPEN PLAYER IS LET GO, SO PACING ALONG THE EDGE REOPENS NOTHING
+    private static final int REACH_MARGIN = 8;
 
     // MEDIA AND DATA
     private MediaPlayer mediaPlayer;
@@ -59,6 +65,21 @@ public class Display extends AbstractTexture {
         WaterFramesClient.registerTexture(this.location, this);
         DisplayList.add(this);
         this.openPlayer();
+    }
+
+    /** Returns whether the viewer stands where a display can be seen or heard; {@code open} widens the reach by a margin. */
+    public static boolean reaches(final DisplayTile tile, final boolean open) {
+        final Minecraft client = Minecraft.getInstance();
+        final Camera camera = client.gameRenderer.getMainCamera();
+        if (!camera.isInitialized() && client.player == null) return false;
+        // THE CAMERA IS WHAT THE RENDERER MEASURES FROM AND WHERE THE GAME LISTENS. THE PICTURE HANGS WITHIN THE PROJECTION
+        // DISTANCE OF THE BLOCK AND ITS TWO SPEAKERS SIT AT ITS EDGES, AS FAR AS THE PICTURE IS LARGE
+        final Vec3 viewer = camera.isInitialized() ? camera.getPosition() : client.player.position();
+        final AlignedBox box = tile.getRenderBox();
+        final Facing facing = Facing.of(tile.getDirection());
+        final double reach = Math.max(tile.data.renderDistance, tile.data.maxVolumeDistance) + tile.data.projectionDistance
+                + Math.max(box.size(facing.one()), box.size(facing.two())) + REACH_SLACK + (open ? REACH_MARGIN : 0);
+        return WaterFrames.getDistance(tile, viewer) <= reach;
     }
 
     private void openPlayer() {
