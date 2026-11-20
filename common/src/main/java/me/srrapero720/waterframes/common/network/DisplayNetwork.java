@@ -41,7 +41,7 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 public final class DisplayNetwork {
     private static final Marker IT = MarkerManager.getMarker(DisplayNetwork.class.getSimpleName());
     /** Protocol version; bump on any payload or codec change. NeoForge rejects a mismatched client while it joins. */
-    public static final String VERSION = "7";
+    public static final String VERSION = "8";
 
     // REPEATABLE ANOMALIES LOG THEIR FIRST OCCURRENCE ONLY; HANDLERS RUN ON THE MAIN THREAD
     private static boolean rejectWarned;

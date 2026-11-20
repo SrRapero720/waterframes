@@ -10,15 +10,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The server config values, keyed by config id. A player gets them when it joins and again whenever an
- * operator changes them, so every screen judges limits, permissions and the whitelist the way the server does.
+ * The server config values, keyed by config id. A player gets them when it joins, so every screen judges
+ * limits and permissions the way the server does.
  */
 public record ConfigSyncPacket(Map<String, String> values) implements CustomPacketPayload {
-    // A WHOLE HOST LIST TRAVELS AS ONE VALUE AND MAY OUTGROW THE DEFAULT STRING CAP
-    private static final int MAX_VALUE_SIZE = 262_144;
-
     public static final Type<ConfigSyncPacket> TYPE = DisplayNetwork.type("config_sync");
-    public static final StreamCodec<ByteBuf, ConfigSyncPacket> CODEC = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.stringUtf8(MAX_VALUE_SIZE))
+    public static final StreamCodec<ByteBuf, ConfigSyncPacket> CODEC = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.STRING_UTF8)
             .map(ConfigSyncPacket::new, packet -> new HashMap<>(packet.values()));
 
     @Override

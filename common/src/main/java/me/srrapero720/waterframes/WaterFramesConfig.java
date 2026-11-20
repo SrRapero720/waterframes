@@ -5,7 +5,6 @@ import me.srrapero720.waterconfig.ConfigSpec;
 import me.srrapero720.waterconfig.WaterConfig;
 import me.srrapero720.waterconfig.api.IConfigField;
 import me.srrapero720.waterconfig.api.annotations.Comment;
-import me.srrapero720.waterconfig.api.annotations.ListConditions;
 import me.srrapero720.waterconfig.api.annotations.NumberConditions;
 import me.srrapero720.waterconfig.api.annotations.Spec;
 import me.srrapero720.waterframes.common.block.DisplayBlock;
@@ -17,25 +16,14 @@ import me.srrapero720.waterframes.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
 
-import java.net.IDN;
-import java.net.InetAddress;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.UnknownHostException;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 
@@ -47,63 +35,11 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
  */
 public final class WaterFramesConfig {
     private static final Marker IT = MarkerManager.getMarker(WaterFramesConfig.class.getSimpleName());
-    // NO HOST HOLDS A NEWLINE (SEE host), SO IT SEPARATES THE ENTRIES OF A LIST ON THE WIRE
-    private static final String SEPARATOR = "\n";
-
-    // HOSTS
-    // LABELS OF LETTERS, DIGITS, HYPHENS AND UNDERSCORES THAT NEVER START OR END WITH A HYPHEN; ONE LABEL IS A MACHINE NAME
-    private static final Pattern HOST_NAME = Pattern.compile("^(?=.{1,253}$)(?!-)[a-z0-9_-]{1,63}(?<!-)(\\.(?!-)[a-z0-9_-]{1,63}(?<!-))*$");
-    // A NAME ENDING IN A NUMBER IS AN ADDRESS IN DISGUISE (127.1, 2130706433, 0x7f.1): THE NETWORK STACKS READ IT AS ONE
-    private static final Pattern HOST_DISGUISED = Pattern.compile("^(.*\\.)?(0x[0-9a-f]*|[0-9]+)$");
-    private static final Pattern HOST_IPV4 = Pattern.compile("^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$");
-    private static final Pattern HOST_IPV6 = Pattern.compile("^[0-9a-f:.]+$");
-    private static final Pattern AUTHORITY_PORT = Pattern.compile(":[0-9]*$");
-
-    private static final String[] WHITELIST = new String[] {
-            "imgur.com",
-            "gyazo.com",
-            "prntscr.com",
-            "tinypic.com",
-            "puu.sh",
-            "pinimg.com",
-            "photobucket.com",
-            "staticflickr.com",
-            "flic.kr",
-            "tenor.co",
-            "tenor.com",
-            "gfycat.com",
-            "giphy.com",
-            "gph.is",
-            "gifbin.com",
-            "i.redd.it",
-            "media.tumblr.com",
-            "twimg.com",
-            "githubusercontent.com",
-            "googleusercontent.com",
-            "googleapis.com",
-            "wikimedia.org",
-            "ytimg.com",
-            "youtube.com",
-            "youtu.be",
-            "twitch.tv",
-            "twitter.com",
-            "x.com",
-            "soundcloud.com",
-            "kick.com",
-            "streamable.com",
-            "srrapero720.me",
-            "fbcdn.net",
-            "drive.google.com",
-    };
-
     // NULL WHEN THE FILE FAILED TO LOAD: THE DEFAULTS STAY IN FORCE AND NOTHING IS SAVED
     private static ConfigSpec serverSpec;
     private static ConfigSpec clientSpec;
     // THE LOCAL SERVER VALUES SET ASIDE WHILE A REMOTE SERVER'S ARE IN FORCE; CLIENT THREAD ONLY
     private static Map<String, String> local;
-    // THE WHITELIST IN CANONICAL FORM: ONE IMMUTABLE SNAPSHOT, SINCE THE SERVER AND THE CLIENT THREAD BOTH ASK
-    private static volatile Sites sites;
-
     private WaterFramesConfig() {}
 
     // ==========================================================================
@@ -264,34 +200,6 @@ public final class WaterFramesConfig {
             @Spec.Field
             @Comment("Allow binding remotes on any display")
             public boolean usableRemoteBinding = true;
-
-            @Spec.Field
-            @Comment("Whitelist configuration: please stop bugging me with this :(")
-            public final Whitelist whitelist = new Whitelist();
-
-            @Spec(value = "whitelist", disableStatic = true)
-            public static final class Whitelist {
-                @Spec.Field
-                @Comment({
-                        "Enables whitelist feature",
-                        "[WARNING]: THE AUTHOR OF THE MOD (SRRAPERO720) IS NOT RESPONSIBLE IF IN YOUR SERVER SOMEONE PUTS NSFW MEDIA",
-                        "WATERMEDIA HAVE SUPPORT FOR ADULT PAGES AND WHITELIST WAS DESIGNED TO PREVENT THAT",
-                        "MIMIMIMI THE KIDS, SHUT UP, I GIVE YOU THE OPTIONS ENABLED _BY DEFAULT_ TO PREVENT THAT"
-                })
-                public boolean enable = true;
-
-                @Spec.Field
-                @Comment("Moves the whitelist into the darkside")
-                public boolean blacklistMode = false;
-
-                @Spec.Field
-                @Comment({
-                        "Allowed hosts: domain names (their subdomains included), machine names like localhost and IP addresses",
-                        "An entry that is not a bare host is dropped; links, ports and paths are not hosts"
-                })
-                @ListConditions(filter = Host.class)
-                public List<String> urls = new ArrayList<>(List.of(WHITELIST));
-            }
         }
     }
 
@@ -331,17 +239,6 @@ public final class WaterFramesConfig {
         }
     }
 
-    // THE CANONICAL HOSTS OF A CONFIG LIST, WITH THE LIST AND ITS HASH TO TELL WHEN IT IS OUT OF DATE
-    private record Sites(List<String> source, int hash, String[] hosts) {}
-
-    /** Whitelist entry filter: bare hosts only, the same rule {@link #addOnWhitelist} enforces. */
-    public static final class Host implements Predicate<String> {
-        @Override
-        public boolean test(final String host) {
-            return host(host) != null;
-        }
-    }
-
     // ==========================================================================
     // LIFECYCLE AND SYNC
     // ==========================================================================
@@ -360,13 +257,6 @@ public final class WaterFramesConfig {
     /** Hands the server values to one player. */
     public static void sync(final ServerPlayer player) {
         if (serverSpec != null) Platform.INSTANCE.toPlayer(player, new ConfigSyncPacket(values(serverSpec, new HashMap<>())));
-    }
-
-    /** Hands the server values to every player after they changed. */
-    public static void sync(final MinecraftServer server) {
-        if (serverSpec == null) return;
-        final ConfigSyncPacket packet = new ConfigSyncPacket(values(serverSpec, new HashMap<>()));
-        for (final ServerPlayer player: server.getPlayerList().getPlayers()) Platform.INSTANCE.toPlayer(player, packet);
     }
 
     /** Takes the values of the server this client plays on; the local ones are set aside until {@link #restore()}. */
@@ -428,87 +318,12 @@ public final class WaterFramesConfig {
     }
 
     // ==========================================================================
-    // PERMISSIONS AND WHITELIST
+    // PERMISSIONS
     // ==========================================================================
 
     public static boolean useInAdv() { return Server.permissions.usableInAdventureMode; }
     public static boolean useInSurv() { return Server.permissions.usableInSurvivalMode; }
     public static boolean useForAnyone() { return Server.permissions.usableForAnyone; }
-    public static boolean useWhitelist() { return Server.permissions.whitelist.enable; }
-
-    /** Turns the whitelist on or off, saves it and pushes it to every player. */
-    public static boolean useWhitelist(MinecraftServer server, boolean state) {
-        Server.permissions.whitelist.enable = state;
-        changed(server);
-        return state;
-    }
-
-    public static boolean toggleWhitelist(MinecraftServer server) {
-        return useWhitelist(server, !useWhitelist());
-    }
-
-    /** Adds a host to the whitelist in its canonical form; false when the text names no host, the same rule the config file enforces. */
-    public static boolean addOnWhitelist(final MinecraftServer server, final String text) {
-        final String host = host(text);
-        if (host == null) return false;
-        final List<String> urls = Server.permissions.whitelist.urls;
-        for (final String entry: urls) if (host.equals(host(entry))) return true;
-        Server.permissions.whitelist.urls = new ArrayList<>(urls);
-        Server.permissions.whitelist.urls.add(host);
-        changed(server);
-        return true;
-    }
-
-    /** Removes a host from the whitelist, found by the host it names however the file wrote it. */
-    public static boolean removeOnWhitelist(final MinecraftServer server, final String text) {
-        final String host = host(text);
-        final List<String> urls = new ArrayList<>(Server.permissions.whitelist.urls);
-        if (host == null || !urls.removeIf(entry -> host.equals(host(entry)))) return false;
-        Server.permissions.whitelist.urls = urls;
-        changed(server);
-        return true;
-    }
-
-    /** Whether the whitelist lets a link play, judged by the host the link was written with. */
-    public static boolean isWhiteListed(final String url) {
-        if (!useWhitelist()) return true;
-        // ONLY A LINK TO A SITE HAS A HOST TO JUDGE, AND WATERMEDIA'S OWN SERVERS (THE water:// LINKS LEFT) ARE ALWAYS WELCOME
-        if (!WaterFrames.isLink(url)) return false;
-        if (url.regionMatches(true, 0, "water://", 0, 8)) return true;
-
-        final String host;
-        try {
-            final URI uri = new URI(url);
-            String authority = uri.getHost();
-            // JAVA SPLITS NO AUTHORITY IT DISLIKES (UNDERSCORES, UNICODE): THE USER ENDS AT THE LAST @ AND ONLY A NUMERIC
-            // PORT IS CUT OFF, ANYTHING ELSE AFTER A COLON LEAVES A TEXT THAT IS NO HOST
-            if (authority == null && uri.getRawAuthority() != null) {
-                authority = AUTHORITY_PORT.matcher(uri.getRawAuthority().substring(uri.getRawAuthority().lastIndexOf('@') + 1)).replaceFirst("");
-            }
-            host = host(authority);
-        } catch (final URISyntaxException e) {
-            return false;
-        }
-        // A LINK WHOSE HOST CANNOT BE READ IS REFUSED IN BOTH MODES: A BLACKLIST MUST NOT BE DODGED WITH A STRANGE SPELLING
-        if (host == null) return false;
-
-        // THE LIST IS READ IN CANONICAL FORM, BUILT AGAIN ONLY WHEN IT CHANGED: A PLAYLIST PACKET ASKS HERE ONCE PER LINE
-        final List<String> urls = Server.permissions.whitelist.urls;
-        Sites known = sites;
-        if (known == null || known.source != urls || known.hash != urls.hashCode()) {
-            final List<String> hosts = new ArrayList<>(urls.size());
-            for (final String entry: urls) {
-                final String site = host(entry);
-                if (site != null) hosts.add(site);
-            }
-            sites = known = new Sites(urls, urls.hashCode(), hosts.toArray(String[]::new));
-        }
-
-        final boolean blacklist = Server.permissions.whitelist.blacklistMode;
-        // A SITE COVERS ITS SUBDOMAINS AT A DOT BOUNDARY; AN ADDRESS ONLY MATCHES ITSELF, NO VALID HOST ENDS WITH ONE
-        for (final String site: known.hosts) if (host.equals(site) || host.endsWith('.' + site)) return !blacklist;
-        return blacklist;
-    }
 
     /**
      * Whether a player may use a display from where they stand: the display's own permission, or a
@@ -526,18 +341,16 @@ public final class WaterFramesConfig {
 
     /** Returns whether a player may put this media on a display; an empty text clears it. */
     public static boolean canSave(final Player player, final String url) {
-        // A LINK IS JUDGED BY ITS HOST. ANYTHING ELSE IS A PATH ON SOMEBODY'S DISK: IT NAMES NO HOST AND IS NEVER LOOKED UP
-        // HERE (A SHARE PATH WOULD MAKE THIS MACHINE CALL ITS SERVER), SO ONLY THOSE WHO BYPASS THE WHITELIST SET ONE
+        // ANYTHING THAT IS NO LINK IS A PATH ON THE DISK OR A SHARE OF WHOEVER WATCHES, NEVER LOOKED UP HERE
         final boolean link = WaterFrames.isLink(url);
         if (Server.permissions.usePermissionsAPI) {
-            // THE PERMISSION HANDLER ONLY EXISTS ON THE SERVER; A CLIENT ASKING IS OPTIMISTIC AND THE SERVER DECIDES
+            // THE PERMISSION HANDLER ONLY EXISTS ON THE SERVER, A CLIENT ASKING IS OPTIMISTIC
             if (!(player instanceof final ServerPlayer server)) return true;
             if (!Platform.INSTANCE.permission(server, Permission.DISPLAYS_EDIT)) return false;
-            // CLEARING A DISPLAY NEEDS NO WHITELIST, THERE IS NO HOST TO JUDGE
-            return url.isEmpty() || link && isWhiteListed(url) || Platform.INSTANCE.permission(server, Permission.WHITELIST_BYPASS);
+            return url.isEmpty() || link || Platform.INSTANCE.permission(server, Permission.WHITELIST_BYPASS);
         }
         if (isAdmin(player) || url.isEmpty()) return true;
-        return link && Server.permissions.allowSaving && isWhiteListed(url);
+        return link && Server.permissions.allowSaving;
     }
 
     public static boolean canInteractBlock(Player player, DisplayBlock block) {
@@ -595,31 +408,6 @@ public final class WaterFramesConfig {
     // UTILITY
     // ==========================================================================
 
-    // CANONICAL FORM OF A HOST, THE ONE THE WHITELIST COMPARES: LOWERCASE ASCII WITHOUT BRACKETS OR TRAILING DOT, AN
-    // IPV6 WRITTEN IN FULL. NULL WHEN THE TEXT NAMES NO HOST. NOTHING HERE ASKS THE DNS
-    private static String host(final String text) {
-        if (text == null) return null;
-        String host = text.trim().toLowerCase(Locale.ROOT);
-        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
-        if (host.indexOf(':') != -1) {
-            if (!HOST_IPV6.matcher(host).matches()) return null;
-            // A BRACKETED TEXT IS ONLY EVER PARSED AS A LITERAL; A MAPPED IPV4 COMES BACK AS THE IPV4 IT IS
-            try {
-                return InetAddress.getByName('[' + host + ']').getHostAddress();
-            } catch (final UnknownHostException e) {
-                return null;
-            }
-        }
-        if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
-        if (HOST_IPV4.matcher(host).matches()) return host;
-        try {
-            host = IDN.toASCII(host).toLowerCase(Locale.ROOT);
-        } catch (final IllegalArgumentException e) {
-            return null;
-        }
-        return HOST_NAME.matcher(host).matches() && !HOST_DISGUISED.matcher(host).matches() ? host : null;
-    }
-
     // A FILE THAT FAILS TO LOAD LEAVES THE DEFAULTS IN FORCE; THE MOD STILL RUNS ON THEM. WATERCONFIG ONLY WRITES A
     // FILE IT CREATED OR SAW CHANGE, SO THE SPEC IS MARKED: A FILE FROM AN OLDER LAYOUT GETS THE CURRENT KEYS
     private static ConfigSpec register(final Class<?> spec) {
@@ -633,18 +421,11 @@ public final class WaterFramesConfig {
         }
     }
 
-    // A SERVER-SIDE CHANGE REACHES THE FILE ON THE NEXT WATERCONFIG PASS AND EVERY CLIENT RIGHT AWAY
-    private static void changed(final MinecraftServer server) {
-        if (serverSpec != null) serverSpec.setDirty(true);
-        sync(server);
-    }
-
-    // FLATTENS A SPEC INTO id -> TEXT; THE SERVER SPEC ONLY HOLDS BOOLEANS, NUMBERS AND HOST LISTS
-    @SuppressWarnings("unchecked")
+    // FLATTENS A SPEC INTO id -> TEXT, THE SERVER SPEC ONLY HOLDS BOOLEANS AND NUMBERS
     private static Map<String, String> values(final ConfigGroup group, final Map<String, String> out) {
         for (final IConfigField<?, ?> field: group.getFields()) {
             if (field instanceof final ConfigGroup child) values(child, out);
-            else out.put(field.id(), field.get() instanceof final List<?> list ? String.join(SEPARATOR, (List<String>) list) : String.valueOf(field.get()));
+            else out.put(field.id(), String.valueOf(field.get()));
         }
         return out;
     }
@@ -663,7 +444,6 @@ public final class WaterFramesConfig {
             field.set0(type == Boolean.class ? Boolean.valueOf(value)
                     : type == Integer.class ? Integer.valueOf(value)
                     : type == Double.class ? Double.valueOf(value)
-                    : type == List.class ? new ArrayList<>(value.isEmpty() ? List.of() : List.of(value.split(SEPARATOR)))
                     : value);
         }
     }

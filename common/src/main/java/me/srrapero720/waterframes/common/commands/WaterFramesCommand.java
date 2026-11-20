@@ -44,8 +44,6 @@ public class WaterFramesCommand {
     private static final Marker IT = MarkerManager.getMarker("Commands");
     /** Playback position is no display data anymore, the argument names itself. */
     private static final String ARG_TIME = "time_ms";
-    public static final Component ACTIVATED = Component.translatable("waterframes.common.activated");
-    public static final Component DEACTIVATED = Component.translatable("waterframes.common.deactivated");
     // ENUM ARGUMENTS ARE PLAIN WORDS: A CUSTOM ARGUMENT TYPE WOULD NEED ITS OWN REGISTRATION ON EVERY LOADER
     private static final DynamicCommandExceptionType INVALID_ENUM = new DynamicCommandExceptionType(value -> Component.translatable("argument.enum.invalid", value));
 
@@ -193,20 +191,6 @@ public class WaterFramesCommand {
                 .executes(c -> giveSelfKit(c.getSource()))
                 .then(Commands.argument("targets", EntityArgument.players())
                         .executes(c -> giveKit(c.getSource(), (List<ServerPlayer>) EntityArgument.getPlayers(c, "targets"))))
-        );
-
-        waterframes.then(Commands.literal("whitelist")
-                .then(Commands.literal("add")
-                        .then(Commands.argument("url", StringArgumentType.string())
-                                .executes(c -> whitelist$add(c.getSource(), getStr(c, "url"))))
-                )
-                .then(Commands.literal("remove")
-                        .then(Commands.argument("url", StringArgumentType.string())
-                                .executes(c -> whitelist$remove(c.getSource(), getStr(c, "url"))))
-                )
-                .then(Commands.literal("toggle")
-                        .executes(c -> whitelist$toggle(c.getSource()))
-                )
         );
 
         DEFAULT_INPUTS = new ItemInput[] {
@@ -491,26 +475,6 @@ public class WaterFramesCommand {
         }
 
         return players.size();
-    }
-
-    public static int whitelist$toggle(CommandSourceStack source) {
-        source.sendSuccess(msgSuccess("waterframes.commands.whitelist.toggle", WaterFramesConfig.toggleWhitelist(source.getServer()) ? ACTIVATED : DEACTIVATED), true);
-        return 0;
-    }
-
-    public static int whitelist$remove(CommandSourceStack source, String value) {
-        boolean removed = WaterFramesConfig.removeOnWhitelist(source.getServer(), value);
-        if (removed)
-            source.sendSuccess(msgSuccess("waterframes.commands.whitelist.remove", value), true);
-        else
-            source.sendFailure(msgFailed("waterframes.commands.whitelist.remove.failed"));
-        return 0;
-    }
-
-    public static int whitelist$add(CommandSourceStack source, String value) {
-        if (WaterFramesConfig.addOnWhitelist(source.getServer(), value)) source.sendSuccess(msgSuccess("waterframes.commands.whitelist.add", value), true);
-        else source.sendFailure(msgFailed("waterframes.commands.whitelist.add.failed", value));
-        return 0;
     }
 
     // CLIENT COMMAND: EVERY DISPLAY ON SCREEN REFETCHES ITS MEDIA AND REBUILDS ITS PLAYER

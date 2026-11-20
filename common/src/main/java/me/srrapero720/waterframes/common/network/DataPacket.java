@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Screen submission travelling client to server only. The sender is carried through so the
- * server can run the permission and whitelist checks before writing anything.
+ * server can run the permission checks before writing anything.
  */
 public interface DataPacket extends CustomPacketPayload {
 

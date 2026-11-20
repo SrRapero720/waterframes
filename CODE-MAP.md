@@ -208,18 +208,16 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `forceLightOnPlay` false, `redstone.enable` true `useRedstone()`, `redstone.masterMode` false
   `useMasterModeRedstone()`; `remote_control.distance` 32 `maxRcDis()`; `permissions.usePermissionsAPI` false,
   `usableInAdventureMode` false, `usableInSurvivalMode` true, `usableForAnyone` true, `allowSaving` true,
-  `usableRemote` true, `usableRemoteBinding` true; `permissions.whitelist.enable` true, `blacklistMode` false, `urls`
-  (34 hosts, filtered by `Host`). The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
+  `usableRemote` true, `usableRemoteBinding` true. The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
   refuse NaN, infinities and negatives.
 - Client keys: `overrideConfig.enable`, `overrideConfig.keepRendering`, `overrideConfig.shaderMode` (`shaderMode()`,
   `shaderMode(boolean)` marks the client spec dirty), `soundEngineIntegration` true (`soundIntegration()`).
-- Sync: `sync(ServerPlayer)` on join (loader hook) and `sync(MinecraftServer)` after a whitelist change send
-  `ConfigSyncPacket` (`values()` flattens the spec to `id -> text`, lists joined by `
-`). The client `remote(values)` sets
+- Sync: `sync(ServerPlayer)` on join (loader hook) sends `ConfigSyncPacket` (`values()` flattens the spec to
+  `id -> text`, booleans and numbers only). The client `remote(values)` sets
   the local values aside once and `apply`s through `set0` (spec limits re-validated); skipped with an integrated server
   (it shares the very fields). `restore()` on disconnect (loader hook) gives the local values back.
 - Permission model: `isOwner` (hard-coded maintainer names, kept on purpose), `isAdmin` (owner, op 4, or the singleplayer
-  owner on both sides), `canSave(player, url)` (empty clears; a `WaterFrames.isLink` text is judged by the whitelist;
+  owner on both sides), `canSave(player, url)` (empty clears; a `WaterFrames.isLink` text needs `allowSaving` or `displays.save`;
   anything else reads the viewer's disk or shares, so only admins or `whitelist.bypass` may set it and ⚠ it is never
   looked up on disk: a share path would make the server call out), `canInteractBlock(player, block)`,
   `canInteractRemote`, `canBindRemote`,
@@ -228,18 +226,12 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   optimistically on the client (the handler only exists on the server); the answer comes from `Platform.permission`
   (NeoForge `PermissionAPI`, Fabric: granted default or op level 2). Nodes (`Permission` enum): `waterframes.displays.save|interact|
   interact.frame|interact.projector|interact.tv`, `remote.interact`, `remote.bind`, `whitelist.bypass`.
-- Whitelist: `isWhiteListed(url)` (off → true, not an `isLink` text → false, `water://remote|global` → true, unreadable
-  host → false in both modes, host suffix match at a dot boundary honours `blacklistMode`; the list is compared through
-  the volatile `Sites` snapshot, rebuilt when the config list or its hash changes), `addOnWhitelist(server, host)` (stores the canonical form, false
-  when the text names no host), `removeOnWhitelist(server, host)` (matches by canonical form), `toggleWhitelist(server)`:
-  each marks the spec dirty and resyncs every player. Private `host(text)` is the one canonical form (lowercase ASCII via
-  `IDN`, no brackets or trailing dot, IPv6 in full, IPv4-mapped as IPv4): domain names, single-label machine names
-  (`localhost`, underscores allowed), IPv4 and IPv6; a numeric last label (`127.1`, `2130706433`, `0x7f.1`) is refused as
-  a disguised address. ⚠ It never asks the DNS (only bracketed literals reach `InetAddress`). The `Host` filter of the
-  config list and both commands share it.
+- ⚠ No site list of its own: WaterMedia's `player.whitelist` and `player.blacklist` (`config/watermedia.toml`) judge
+  a link where its MRL loads, on each client. A refused media ends `MRL.Status.BLOCKED` and `SourceRow.blocked(mrl)`
+  names the reason (`waterframes.status.blocked.whitelist|blacklist|mature`) for the status badge and the URL field.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "7"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
+- `VERSION = "8"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
   `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
   handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
 - Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
@@ -258,14 +250,13 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `VolumePacket`, `VolumeRangePacket` (min clamped to 0..max).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
-  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)` (values up to
-  262144 chars, a host list travels as one).
+  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`.
 
 ### `WaterFramesCommand`
 - `/waterframes` needs `hasPermissions` (non-players, op 3 or owner name). `edit <pos> url|position|size|rotation|
   alpha|brightness|renderDistance|projectionDistance|volumeDistance|volume|pause|time` (every value clamped by the
   config like a screen edit; `size <w>` alone keeps the height; `url` replaces the playlist and restarts the clock),
-  `audit author|in_range <chunks>`, `give [targets]`, `whitelist add|remove|toggle`. Position axes are plain words
+  `audit author|in_range <chunks>`, `give [targets]`. Position axes are plain words
   suggested from the enums and parsed case-insensitively (`getEnum`, `argument.enum.invalid`): no custom argument type to
   register per loader. Client: `registerClient(dispatcher)` is generic over the source type (NeoForge
   `CommandSourceStack`, Fabric `FabricClientCommandSource`); `reload_all` → `DisplayList.reloadAll()` and a chat line.
@@ -410,7 +401,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `missing()`; static `statusIcon`/`describe` feed the transport badge (keep both switches in sync).
 - `UrlField extends InputText` (tag `UrlField`): `url()`, `valid()` (a link with an authority, a `file:` link or an
   existing file of this machine whose MRL is FETCHING or loaded), `settle()` (judges at once, used by submit), tooltip
-  explains empty, not-whitelisted or media only admins may set (`url.tooltip.local_path`, also the server's refusal).
+  explains empty, media WaterMedia blocked, a missing permission (`url.tooltip.no_permission`) or media only admins
+  may set (`url.tooltip.local_path`); the last two are also the server's refusal.
   ⚠ `PlayerAPI.mrl` is a fetch job per text: `ask()` runs once per text, after it rested `SETTLE_TICKS` (10) or at once
   for a paste (`PASTE_SIZE`, 8 or more characters changed in one tick); links go through `PlayerAPI.mrl(URI)`, a path is looked up on disk once
   and a share path (`\\`, `//`) never (it would freeze the game waiting for its server; write it as `file://server/share`).

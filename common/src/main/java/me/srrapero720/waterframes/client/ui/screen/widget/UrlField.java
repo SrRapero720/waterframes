@@ -120,9 +120,12 @@ public class UrlField extends InputText {
         if (this.url() == null) {
             return List.of(Component.literal(ChatFormatting.BLUE + translate("waterframes.gui.url.tooltip.empty")));
         }
+        // THE SITE LISTS AND THE MATURE CONTENT SWITCH OF WATERMEDIA REFUSE A MEDIA BEFORE ANY PERMISSION IS ASKED
+        if (this.media != null && this.media.status() == MRL.Status.BLOCKED) {
+            return List.of(Component.literal(ChatFormatting.RED + translate(SourceRow.blocked(this.media))));
+        }
         if (this.valid() && !WaterFramesConfig.canSave(Minecraft.getInstance().player, this.url())) {
-            // A REFUSED LINK IS A WHITELIST MATTER; A REFUSED PATH IS ONE ONLY ADMINS MAY SET
-            final String key = WaterFrames.isLink(this.url()) ? "waterframes.gui.url.tooltip.not_whitelisted" : "waterframes.gui.url.tooltip.local_path";
+            final String key = WaterFrames.isLink(this.url()) ? "waterframes.gui.url.tooltip.no_permission" : "waterframes.gui.url.tooltip.local_path";
             return List.of(Component.literal(ChatFormatting.RED + translate(key)));
         }
         // NOTHING OF ITS OWN: FALL BACK TO THE GENERIC tooltip= SUPPLIER INSTEAD OF DROPPING IT (M10)

@@ -8,8 +8,10 @@ import me.srrapero720.waterui.theme.Icon;
 import me.srrapero720.waterui.widget.ValueFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import org.watermedia.api.player.BlacklistException;
 import org.watermedia.api.player.MRL;
 import org.watermedia.api.player.PlayerAPI;
+import org.watermedia.api.player.WhitelistException;
 import org.watermedia.api.util.Metadata;
 
 import java.time.ZoneId;
@@ -160,6 +162,7 @@ public final class SourceRow {
 
     public static List<Component> describe(MRL media, DisplayTile tile, boolean missing) {
         if (media == null) return List.of(state(ChatFormatting.AQUA, "waterframes.status.idle"));
+        if (media.status() == MRL.Status.BLOCKED) return List.of(state(ChatFormatting.RED, "waterframes.status.blocked"), translatable(blocked(media)));
         if (media.status().failed()) return List.of(state(ChatFormatting.RED, "waterframes.status.failed"));
         if (!media.status().loaded()) return List.of(state(ChatFormatting.YELLOW, "waterframes.status.loading"));
         if (missing) {
@@ -179,6 +182,14 @@ public final class SourceRow {
             case STOPPED, ENDED -> state(ChatFormatting.GRAY, "waterframes.status.off");
             case ERROR -> state(ChatFormatting.RED, "waterframes.status.failed");
         });
+    }
+
+    /** Returns the translation key of the reason WaterMedia blocked a media on this machine. */
+    public static String blocked(final MRL media) {
+        final Throwable reason = media.exception();
+        if (reason instanceof WhitelistException) return "waterframes.status.blocked.whitelist";
+        if (reason instanceof BlacklistException) return "waterframes.status.blocked.blacklist";
+        return "waterframes.status.blocked.mature";
     }
 
     private static Component state(ChatFormatting color, String key) {
