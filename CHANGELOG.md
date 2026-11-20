@@ -1,10 +1,12 @@
 # 📦 RELEASE 3.0.0.2 (ALPHA)
 - ⚙️ `WaterFrames.isValidUrl` is now `isLink` and never checks the disk
+- ✨ WaterFrames 3 is now available for Minecraft 1.20.1 on Forge
 - 🛠️ Displays out of sight and hearing range stop playing on your side and catch up when you come back, so many of them in one place no longer overload the game
 - 🛠️ The whitelist takes IP addresses, `localhost` and machine names, however their letters are capitalised
 - 🛠️ Players can only set web and streaming links (`http`, `https`, `rtmp`, `rtsp`) and WATERMeDIA uploads; local files and any other kind of link are for admins
   - The server no longer looks file paths up on its own disk
 - 🛠️ Fabric Loader 0.19 or newer is enough now
+- 🛠️ Now requires WATERMeDIA 3.0.2 or newer
 - 🐛 Links written in upper case dodged the blacklist mode
 - 🐛 Creative players without operator rights could place a display that carried any saved link
 - 🐛 Typing a link by hand asked its site once per keystroke

@@ -15,6 +15,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   in `build.gradle` cuts the file at the first empty line, so versions are separated by exactly one blank line.
   The changelog stays uncommitted on code changes and only lands in version bump commits together with the `modversion`
   and `versiontype` lines of `gradle.properties`.
+  ⚠ Port branches (`1.20.1`) merge this file as it is: a port is one entry here, never a changelog of its own.
 - **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.1`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
 - **Special rules of this project**
   - Multiloader without Architectury: `common` holds the whole mod against vanilla, `neoforge` and `fabric` are thin
