@@ -368,8 +368,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   redrawn atlas; column 7 is empty art-wise (`icon_saturation`, `icon_overlay_alpha`, `icon_video_quality`,
   `icon_audio_quality` draw nothing until art lands). Unnamed art: (3,7) "18+", (12,15) fox, (13,15) swatch.
 
-### `DisplayScreen` (`display_preview`, 391x227)
-- Loads `display_preview.ui` (imports `tabs/sources|render|media|redstone`, `constants/icons`). Opened by
+### `DisplayScreen` (`display`, 300x227)
+- Loads `display.ui` (imports `tabs/sources|render|media|redstone`, `constants/icons`). Opened by
   `DisplayTile.openScreen(false)`.
 - Live vars: `loop`, `paused`, `muted`, `reload_ready`, `watervision_ready`, `media_source`, `transport_ready`
   (`tile.follower() != null`), `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/
@@ -423,10 +423,10 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   file server unreachable with the address asked in its tooltip.
 
 ### Documents
-- `display_preview.ui`: the live screen. Left: `ParentTab display/tabs` full height. Right: 120 px column with a 68 px
-  `Frame` (`MediaPlayer display/preview` + status `Icon` overlay), two now-playing `Text`s, `Spacer`, `SeekBar`, a 4x2
-  `Grid` keypad (transport over loop/mute/blank/reload), plus `ItemIcon display/emblem` outside the right edge.
-- `display.ui`: the classic single-column variant with a bottom transport band; kept on purpose, loaded by nothing.
+- `display.ui`: the live screen. `ParentTab display/tabs` over the transport band `display/transport` (loop, playback,
+  stop, `SeekBar`, reload, status `Icon`), plus `ItemIcon display/emblem` outside the right edge.
+- `display_preview.ui`: the variant with a 120 px player pane on the right (`MediaPlayer display/preview`, now-playing
+  `Text`s, `SeekBar`, a 4x2 `Grid` keypad). Loaded by nothing since `ef468aa`.
 - `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer),
   `tabs/render.ui` (size steppers with ratio buttons, sliders, anchor picker, switches), `tabs/media.ui` (thumbnail,
   volume sliders, mute, audio position, WaterVision, disabled placeholders), `tabs/redstone.ui` (static),
