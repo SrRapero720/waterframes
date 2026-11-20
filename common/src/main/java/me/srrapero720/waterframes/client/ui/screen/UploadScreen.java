@@ -22,12 +22,15 @@ import java.util.function.Consumer;
 import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 
 /**
- * Sends a local file to the WaterMedia relay and hands back the url it answers with. The picker
- * is native and blocking, so it runs on its own thread; a running upload cannot be dismissed.
+ * Sends a local file to the WaterMedia file server and hands back the url it answers with. The server is
+ * asked first and uploads stay off while it is silent. The picker is native and blocking, so it runs on its
+ * own thread, and a running upload cannot be dismissed.
  */
 public class UploadScreen extends Dialog {
     private static final int WIDTH = 212;
     private static final int HEIGHT = 102;
+    // TICKS THE FILE SERVER GETS TO ANSWER BEFORE THE PANEL CALLS IT UNREACHABLE
+    private static final int PROBE_TICKS = 40;
     private static final String[] FILTERS = { "*.mp4", "*.mkv", "*.webm", "*.mov", "*.mp3", "*.ogg", "*.wav", "*.png", "*.jpg", "*.jpeg", "*.gif" };
 
     private final Consumer<String> onUploaded;
@@ -35,6 +38,7 @@ public class UploadScreen extends Dialog {
     // RESOLVED FROM dialogs/upload.ui ON EVERY init(); THE FORMAT OWNS THE CHROME, JAVA ONLY WIRES BEHAVIOUR
     private Text title;
     private Text error;
+    private Text notice;
     private Button confirm;
     private InputText path;
     // TRUE ONLY AFTER init() RESOLVED EVERY WIDGET, SO A BROKEN DOCUMENT NEVER NPEs A LATER PATH (H4)
@@ -47,6 +51,9 @@ public class UploadScreen extends Dialog {
     private NetworkAPI.UploadStatus status;
     private String uploaded;
     private boolean failed;
+    // WHETHER THE FILE SERVER ANSWERED AND THE TICKS SPENT WAITING FOR IT
+    private boolean online = NetworkAPI.serverEnabled();
+    private int probed;
 
     public UploadScreen(Consumer<String> onUploaded) {
         super(WaterFrames.asResource("dialogs/upload"), WIDTH, HEIGHT);
@@ -58,6 +65,7 @@ public class UploadScreen extends Dialog {
         this.registerVar("browse_enabled", () -> !this.browsing && this.status == null);
         this.registerVar("entry_visible", () -> !this.failed);
         this.registerVar("error_visible", () -> this.failed);
+        this.registerVar("notice_visible", () -> this.status == null && !this.online);
         this.registerUIEvent("confirm", () -> { if (wired) this.confirm(); });
     }
 
@@ -66,7 +74,7 @@ public class UploadScreen extends Dialog {
     @UIVar("confirm_enabled")
     public boolean confirmEnabled() {
         if (failed) return true;
-        if (status == null) return path != null && !path.text().isBlank();
+        if (status == null) return online && path != null && !path.text().isBlank();
         return status.failed() || status.completed();
     }
 
@@ -81,18 +89,20 @@ public class UploadScreen extends Dialog {
 
         this.title = (Text) this.get(WaterFrames.asResource("upload/title"));
         this.error = (Text) this.get(WaterFrames.asResource("upload/error"));
+        this.notice = (Text) this.get(WaterFrames.asResource("upload/notice"));
         this.confirm = (Button) this.get(WaterFrames.asResource("upload/confirm"));
         this.path = (InputText) this.get(WaterFrames.asResource("upload/path"));
         Button browse = (Button) this.get(WaterFrames.asResource("upload/browse"));
         ProgressBar progress = (ProgressBar) this.get(WaterFrames.asResource("upload/progress"));
         // A BROKEN dialogs/upload.ui LEAVES A LOOKUP NULL; NAME THE FIRST MISSING id AND SKIP THE WIRING (S7)
-        final String missing = this.title == null ? "upload/title" : this.error == null ? "upload/error" : this.confirm == null ? "upload/confirm" : this.path == null ? "upload/path"
+        final String missing = this.title == null ? "upload/title" : this.error == null ? "upload/error" : this.notice == null ? "upload/notice" : this.confirm == null ? "upload/confirm" : this.path == null ? "upload/path"
                 : progress == null ? "upload/progress" : browse == null ? "upload/browse" : null;
         if (missing != null) {
             LOGGER.error("upload screen missing id '{}', skipping wiring", missing);
             return;
         }
         this.wired = true;
+        this.showNotice();
 
         // init() RE-RUNS ON RESIZE: THE REBUILT CHROME MUST REGAIN THE STATE ITS UPLOAD LIFECYCLE IMPLIES
         if (failed) {
@@ -160,6 +170,18 @@ public class UploadScreen extends Dialog {
         this.confirm.text(Component.translatable("waterframes.gui.upload.accept"));
     }
 
+    // THE SERVER IS STILL BEING ASKED, OR IT STAYED SILENT AND THE TOOLTIP TELLS HOW TO REACH ONE
+    private void showNotice() {
+        final boolean waiting = this.probed < PROBE_TICKS;
+        this.notice.text(translatable(waiting ? "waterframes.gui.upload.probing" : "waterframes.gui.upload.offline"));
+        this.notice.color(waiting ? Palette.TEXT : Palette.RED_BORDER);
+        if (waiting) return;
+        Component where;
+        try { where = translatable("waterframes.gui.upload.offline.where", NetworkAPI.remoteUrl()); }
+        catch (final IllegalStateException e) { where = Component.literal(e.getMessage()); }
+        this.notice.tooltip(List.of(where, translatable("waterframes.gui.upload.offline.owner"), translatable("waterframes.gui.upload.offline.config")));
+    }
+
     /** An upload in flight has nowhere to go back to, so the panel stays put until it lands. */
     @UIVar("closeable")
     @Override
@@ -177,7 +199,13 @@ public class UploadScreen extends Dialog {
             this.chosen = null;
         }
 
-        if (status == null) return;
+        if (status == null) {
+            if (this.online) return;
+            // THE API PACES ITS OWN REQUESTS AND KEEPS A TRUE ANSWER, SO IT IS ASKED ON EVERY TICK
+            this.online = NetworkAPI.serverEnabled();
+            if (!this.online && this.probed < PROBE_TICKS && ++this.probed == PROBE_TICKS) this.showNotice();
+            return;
+        }
 
         // A FAILED UPLOAD: SAY SO ONCE AND LET THE SAME BUTTON DISMISS THE PANEL
         if (status.failed()) {

@@ -415,9 +415,12 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `arrowUp|Down|Left|Right|Center`, `reload`, `play`, `pause`, `stop`, `volumeUp|Down`, `channelUp|Down`, `rewind`,
   `fastForward`. Closes when the tile is removed.
 - Search: `search/query`, `search/notice`, `search/results` (`ParentList` of `dialogs/search_result`); `search` event,
-  `pick(id, key)` by name; `PlatformAPI.search` drained on tick. Upload: `upload/path|progress|browse|confirm|error`,
+  `pick(id, key)` by name; `PlatformAPI.search` drained on tick. Upload: `upload/path|progress|browse|confirm|error|notice`,
   browse through `TinyFileDialogs` on a daemon thread, `NetworkAPI.upload`, result handed to `DisplayScreen.append`; a
   failure swaps the entry row (`entry_visible`) for the wrapped `upload/error` text (`error_visible`, whole in its tooltip).
+  `NetworkAPI.serverEnabled()` is asked when the dialog opens and on every tick until it answers: meanwhile
+  `upload/notice` shows (`notice_visible`) and confirm stays off, and after `PROBE_TICKS` (40) the notice names the
+  file server unreachable with the address asked in its tooltip.
 
 ### Documents
 - `display_preview.ui`: the live screen. Left: `ParentTab display/tabs` full height. Right: 120 px column with a 68 px

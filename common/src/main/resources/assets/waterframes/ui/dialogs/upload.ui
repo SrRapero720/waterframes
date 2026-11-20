@@ -12,6 +12,8 @@ var confirm_enabled
 // A FAILED UPLOAD SWAPS THE ENTRY ROW FOR THE REASON IT FAILED
 var entry_visible
 var error_visible
+// THE FILE SERVER HAS NOT ANSWERED, SO UPLOADS ARE OFF
+var notice_visible
 var long progress_value
 
 root[frame=EDGE, spacing=0, padding=0]
@@ -32,6 +34,7 @@ Parent[orientation=VERTICAL, width=FILL, height=FILL, spacing=2, padding=6, alig
         ProgressBar[id="upload/progress", width=FILL, height=11, value=progress_value, max=100, format=PERCENT, visible=progress_visible]
         Button[id="upload/browse", component="translatable:waterframes.gui.upload.browse", onClick=browse(), enabled=browse_enabled]
     }
+    Text[id="upload/notice", width=FILL, textScale=0.75, lines=2, ellipsize=true, visible=notice_visible]
     Spacer[width=FILL, height=FILL]
 }
 

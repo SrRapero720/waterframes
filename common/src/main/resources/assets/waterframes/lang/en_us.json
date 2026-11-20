@@ -191,5 +191,10 @@
     "waterframes.gui.upload.upload": "Upload",
     "waterframes.gui.upload.add": "Add",
     "waterframes.gui.upload.accept": "Accept",
-    "waterframes.gui.upload.failed": "Failed to upload"
+    "waterframes.gui.upload.failed": "Failed to upload",
+    "waterframes.gui.upload.probing": "Looking for the file server...",
+    "waterframes.gui.upload.offline": "The file server is off or unreachable, uploads are not available",
+    "waterframes.gui.upload.offline.where": "Asked at %s",
+    "waterframes.gui.upload.offline.owner": "The server owner turns the WATERMeDIA file server on",
+    "waterframes.gui.upload.offline.config": "Its address goes in network.remoteUrl of your config/watermedia.toml"
 }
