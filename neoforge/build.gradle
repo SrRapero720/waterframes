@@ -41,10 +41,8 @@ neoForge {
 }
 
 dependencies {
-    // WATERMEDIA V3 UNIVERSAL JAR PLUS ITS PREBUILT FFMPEG NATIVES (RUNTIME-ONLY COMPANION MOD).
-    // THE CORE JAR IS TRACKED IN libs/; THE BINARIES JAR IS COPIED THERE BY HAND AND STAYS OUT OF GIT
-    implementation "local:watermedia:$watermediaversion"
-    runtimeOnly "local:watermedia_binaries:$watermediabinariesversion"
+    implementation "com.github.SrRapero720:watermedia:$watermediaversion"
+    runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
 }
 
 publishMods {

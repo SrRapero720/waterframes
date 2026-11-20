@@ -19,9 +19,8 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:$fabricloaderversion"
     modImplementation "net.fabricmc.fabric-api:fabric-api:$fabricapiversion"
 
-    // WATERMEDIA V3 UNIVERSAL JAR PLUS ITS PREBUILT FFMPEG NATIVES
-    modImplementation "local:watermedia:$watermediaversion"
-    modRuntimeOnly "local:watermedia_binaries:$watermediabinariesversion"
+    modImplementation "com.github.SrRapero720:watermedia:$watermediaversion"
+    modRuntimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
     // LOOM LEAVES THE WATERCONFIG NESTED IN WATERMEDIA PACKED IN DEV RUNS (FABRIC UNPACKS IT IN A REAL GAME)
     runtimeOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
 }

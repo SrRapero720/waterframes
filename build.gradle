@@ -23,11 +23,7 @@ subprojects {
     java.toolchain.languageVersion = JavaLanguageVersion.of(javaversion as int)
 
     repositories {
-        exclusiveContent { // WATERMEDIA AND ITS BINARIES: LOCAL BUILDS IN libs/ UNTIL 3.0.0 IS PUBLISHED
-            forRepository { flatDir { dirs rootProject.file('libs') } }
-            filter { includeGroup 'local' }
-        }
-        exclusiveContent { // WATERCONFIG
+        exclusiveContent { // WATERMEDIA AND WATERCONFIG
             forRepository { maven { url = 'https://jitpack.io' } }
             filter { includeGroup 'com.github.SrRapero720' }
         }

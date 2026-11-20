@@ -9,7 +9,7 @@ neoForge {
 }
 
 dependencies {
-    compileOnly "local:watermedia:$watermediaversion"
+    compileOnly "com.github.SrRapero720:watermedia:$watermediaversion"
 }
 
 // THE LOADER MODULES PULL THESE TO COMPILE AND PACKAGE THE COMMON CODE THEMSELVES

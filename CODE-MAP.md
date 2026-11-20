@@ -3,7 +3,7 @@
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
 behavior, API, layout or rules, update the matching section (never leave it describing the old code).
 Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`), multiloader since 2026-11-04 on branch `1.21.1` (Minecraft 1.21.1,
-NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.0,
+NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.2,
 WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are
 exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
@@ -38,8 +38,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
     `FabricSoundInstance`). A port must re-check every one: a renamed hook stops binding without a compile error.
   - Saved worlds matter: the five block entity types (`waterframes:frame|projector|tv|big_tv|tv_box`) and the
     `DisplayData` NBT keys are compatibility surfaces even though the code is ALPHA.
-  - WaterMedia jars are vendored in `libs/` (`local:` flatDir group) until 3.0.0 is published; its sources live at
-    `A:\dev\java\watermedia` with their own `CODE-MAP.md` (read §7 and §8 for the player and engine APIs).
+  - WaterMedia and its binaries come from JitPack (`com.github.SrRapero720:watermedia`, `:watermedia-binaries`) and
+    3.0.2 is the oldest version accepted (`watermediarange`). Its sources live at `A:\dev\java\watermedia` with their own `CODE-MAP.md` (read §7 and §8 for the player and engine APIs).
   - The server never decodes media: a `ServerMediaPlayer` clock per display is the time authority and the clients follow
     its snapshots (`MediaSyncPacket`). Every client originated packet is gated server-side by `WaterFramesConfig.canControl`.
   - Run `gradle compileJava` after code changes (all three modules), `gradle removeSemicolonSpace` before finishing,
@@ -281,9 +281,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ### Build and metadata
 - Root `build.gradle`: declares ModDevGradle, Loom (`net.fabricmc.fabric-loom-remap`) and the publish plugin `apply false`
-  (one plugin classloader); `subprojects {}` gives every module the toolchain, the `local:` flatDir over the root `libs/`
-  (`watermedia-3.0.0.jar` tracked, `watermedia_binaries-3.0.0.jar` copied by hand and ignored), JitPack (WaterConfig) and
-  cursemaven (WaterVision), `compileOnly` WaterConfig + WaterVision, `processResources` expanding every gradle property
+  (one plugin classloader); `subprojects {}` gives every module the toolchain, JitPack (WaterMedia, its binaries
+  and WaterConfig) and cursemaven (WaterVision), `compileOnly` WaterConfig + WaterVision, `processResources` expanding every gradle property
   into `META-INF/neoforge.mods.toml`, `fabric.mod.json` and `pack.mcmeta`, and the jar manifest + stub excludes.
   `configure(loaders)` wires `commonJava`/`commonResources` (the loader `compileJava` compiles the common sources itself,
   `compileOnly project(':common')` is IDE visibility only) and the shared `publishMods` (CurseForge `834607`, Modrinth
@@ -566,7 +565,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   (layer host).
 
 ## 7. Audio: sinks and tracks
-- WaterMedia 3.0.0 (local build of 2026-11-01, `libs/watermedia-3.0.0.jar`) gives every spatial `ALEngine` sinks:
+- WaterMedia gives every spatial `ALEngine` sinks:
   `player.sinks()` (primary first), `player.addSink(ALEngine.Mix)` (`MONO`, `LEFT`, `RIGHT`), `Sink.source()/mix(Mix)/
   spatialAudio()/release()`. Every sink queues the same buffers and plays in step; the host adopts the source id but never
   plays, queues or deletes it (`SourceWrapper` fits). Surround is folded to stereo by FFmpeg.
