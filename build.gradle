@@ -9,11 +9,8 @@ plugins {
 
 println "Java: ${System.getProperty 'java.version'}, Gradle Java: ${JavaVersion.current()}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 
-// SNAPSHOT OF gradle.properties (PLUS ANY -P OVERRIDE) TAKEN AT CONFIGURATION TIME: READING
-// project FROM INSIDE A TASK ACTION IS DEPRECATED AND BREAKS THE CONFIGURATION CACHE
 def templateProps = providers.gradlePropertiesPrefixedBy('').get()
 def loaders = [project(':neoforge'), project(':fabric')]
-// RESOLVED HERE: A MODULE CALLING A ROOT SCRIPT METHOD IS DEPRECATED (GRADLE 10 REJECTS IT)
 def changelogText = getChangelogText()
 
 subprojects {
@@ -41,9 +38,7 @@ subprojects {
     }
 
     dependencies {
-        // WATERMEDIA'S CONFIG LIBRARY; THE RUNTIME COPY TRAVELS NESTED IN WATERMEDIA ON BOTH LOADERS
         compileOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
-        // WATERVISION IS AN OPTIONAL INTEGRATION; WVCompat GUARDS EVERY CALL BEHIND isInstalled
         compileOnly "curse.maven:watervision-1167473:$watervisionversion"
     }
 
