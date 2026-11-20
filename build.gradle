@@ -61,7 +61,7 @@ subprojects {
                     "Implementation-Vendor"  : modauthor
             ])
         }
-        // COMPILE-ONLY STUBS OF THIRD PARTY APIS; SHIPPING THEM WOULD SHADOW THE REAL CLASSES
+        // COMPILE-ONLY STUBS OF THIRD PARTY APIS
         exclude('org/valkyrienskies/**')
         exclude('dev/ryanhcode/**')
     }
@@ -142,7 +142,7 @@ tasks.register('removeSemicolonSpace') {
     description = 'Removes the space before the enhanced-for colon across every module src/**/*.java'
     def sources = fileTree(dir: rootDir, include: '*/src/**/*.java')
     doLast {
-        // (?m) ANCHORS ^ PER LINE; [ \t] AND [^:\r\n] KEEP EACH MATCH INSIDE ONE LINE SO LINE ENDINGS SURVIVE
+        // EVERY MATCH STAYS INSIDE ONE LINE SO LINE ENDINGS SURVIVE
         def regex = ~/(?m)(^[ \t]*for[ \t]*\([^:\r\n]*\w)[ \t]+:/
         sources.each { file ->
             def text = file.getText('UTF-8')

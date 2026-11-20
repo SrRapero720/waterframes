@@ -3,7 +3,7 @@ plugins {
 }
 
 repositories {
-    exclusiveContent { // PARCHMENT; MODDEVGRADLE BRINGS ITS OWN, LOOM DOES NOT
+    exclusiveContent { // PARCHMENT
         forRepository { maven { url = 'https://maven.parchmentmc.org' } }
         filter { includeGroupAndSubgroups 'org.parchmentmc' }
     }
@@ -26,10 +26,10 @@ dependencies {
 }
 
 loom {
-    // FABRIC'S MIRROR OF THE COMMON ACCESS TRANSFORMER; BOTH FILES MUST OPEN THE SAME MEMBERS
+    // MUST OPEN THE SAME MEMBERS AS THE COMMON ACCESS TRANSFORMER
     accessWidenerPath = file('src/main/resources/waterframes.accesswidener')
 
-    // LOOM WRITES NO IDE RUN FOR A SUBPROJECT; THE IDE USES THE SHARED GRADLE TASK CONFIGS IN .run/
+    // THE IDE RUNS ARE THE SHARED GRADLE TASK CONFIGS IN .run/
     runs {
         client {
             runDirectory = rootProject.file('runs/fabric')

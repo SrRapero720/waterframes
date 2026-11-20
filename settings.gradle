@@ -5,7 +5,7 @@ pluginManagement {
         maven { url = 'https://maven.neoforged.net/releases' }
         maven { url = 'https://maven.fabricmc.net' }
     }
-    // PLUGIN VERSIONS LIVE IN gradle.properties; THE BUILD SCRIPTS APPLY THEM VERSION-LESS
+    // PLUGIN VERSIONS LIVE IN gradle.properties
     plugins {
         id 'org.gradle.toolchains.foojay-resolver-convention' version foojayversion
         id 'net.neoforged.moddev' version moddevversion
@@ -20,5 +20,5 @@ plugins {
 
 rootProject.name = modid
 
-// common HOLDS THE WHOLE MOD AGAINST VANILLA; EACH LOADER MODULE IS THE THIN LAYER THAT WIRES IT TO ITS LOADER
+// common HOLDS THE WHOLE MOD AGAINST VANILLA, EACH LOADER MODULE WIRES IT TO ITS LOADER
 include 'common', 'neoforge', 'fabric'

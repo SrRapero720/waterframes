@@ -18,7 +18,7 @@ neoForge {
             // EVERY LOG LINE, SO IT STAYS OFF AND ONLY THE COLORS ARE KEPT
             systemProperty 'terminal.jline', 'false'
             systemProperty 'terminal.ansi', 'true'
-            // COMMA-SEPARATED NAMESPACES TO LOAD GAMETESTS FROM; EMPTY = ALL NAMESPACES
+            // NAMESPACES TO LOAD GAMETESTS FROM, EMPTY LOADS ALL
             systemProperty 'neoforge.enabledGameTestNamespaces', modid
         }
 
