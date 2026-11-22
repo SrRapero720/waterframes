@@ -11,12 +11,16 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 ## 0. Project declarations
 
 - **Changelog: YES.** `CHANGELOG.md` at the root follows the user ruleset "CHANGELOG AND VERSIONING": one `# 📦` header
-  per version, no blank lines between entries, entries ordered ⚙️ ✨ 🛠️ 🐛 🌐, non-technical wording. `getChangelogText()`
-  in `build.gradle` cuts the file at the first empty line, so versions are separated by exactly one blank line.
+  per version, no blank lines between entries, entries ordered ⚙️ ✨ 🛠️ 🐛 🌐, non-technical wording. `changelogText`
+  in `build.gradle` cuts the file at the first blank line, so versions are separated by exactly one blank line.
   The changelog stays uncommitted on code changes and only lands in version bump commits together with the `modversion`
   and `versiontype` lines of `gradle.properties`.
   ⚠ Port branches (`1.20.1`) merge this file as it is: a port is one entry here, never a changelog of its own.
 - **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.1`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
+  The root `build.gradle` refuses a `modversion` that does not match its `versiontype`.
+- **Build layout:** the scripts follow the multiloader template of the MDK (`A:\dev\java\mdk`, branch
+  `1.21.1-multiloader`): same root `build.gradle`, same key names in `gradle.properties`, same CI. Only the blocks named
+  in "Build and metadata" (§3) differ, so a change to the shared part belongs in the template first.
 - **Special rules of this project**
   - Multiloader without Architectury: `common` holds the whole mod against vanilla, `neoforge` and `fabric` are thin
     loader layers (see §8). ⚠ No loader class in `common/**`: it compiles on NeoForm alone, so a leak fails right there.
@@ -44,13 +48,18 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   - The server never decodes media: a `ServerMediaPlayer` clock per display is the time authority and the clients follow
     its snapshots (`MediaSyncPacket`). Every client originated packet is gated server-side by `WaterFramesConfig.canControl`.
   - Run `gradle compileJava` after code changes (all three modules), `gradle removeSemicolonSpace` before finishing,
-    `gradle build` only before a commit or release. Runs: `gradle :neoforge:runClient` (dir `run/`, test world),
+    `gradle build` only before a commit or release. Runs: `gradle :neoforge:runClient` (`runs/neoforge`),
     `:neoforge:runServer` (`runs/neoforge-server`), `:fabric:runClient` (`runs/fabric`), `:fabric:runServer`
-    (`runs/fabric-server`). Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one), named
+    (`runs/fabric-server`). The root `run/` still holds the test worlds of the single-loader days and no run opens it.
+    Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one), named
     `waterframes-<LOADER>-mc<mc>-v<modversion>.jar` with the loader uppercase like every previous release.
-  - Releases: the local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the
-    `CURSEFORGE_TOKEN`/`MODRINTH_TOKEN` env vars) runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the
-    tokens into `.run/` (tracked). Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
+  - Releases: pushing the tag `<mcversion>-<modversion>` runs `.github/workflows/build-release.yml`: one build, the
+    GitHub release with both jars, CurseForge and Modrinth as separate jobs, then `README.md` as the description of each
+    store (`syncCurseforgeDescription`, `syncModrinthDescription`). It needs the repository secrets `CURSEFORGE_TOKEN`,
+    `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER`. `build-test.yml` builds every push and pull
+    request. The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env
+    vars) still runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the tokens into `.run/` (tracked).
+    Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
   - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`NeoForge Client|Server`, `Fabric Client|Server`,
     each calling the matching task above, debuggable as is). ⚠ ModDevGradle IDE runs stay off (`disableIdeRun()`) and
     Loom writes none for a subproject: generated `Application` runs would duplicate them and go stale on layout changes.
@@ -69,6 +78,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 | `neoforge/src/main/` | `waterframes/neoforge/` (`NeoForgePlatform`, `WaterFramesNeoForge`, `WaterFramesNeoForgeClient`), `waterui/neoforge/WaterUINeoForge`, `META-INF/neoforge.mods.toml`, `META-INF/services` |
 | `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
 | `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
+| `.github/` | `actions/setup-build` (JDKs and Gradle from `gradle.properties`), `workflows/build-test.yml`, `workflows/build-release.yml` |
 | Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
 
 ## 2. Blocks, tiles and geometry (`common/block/**`, `common/util/geo/**`)
@@ -272,17 +282,23 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   Media tab). The stub sources under `dev/ryanhcode` and `org/valkyrienskies` are compile-only and excluded from the jar.
 
 ### Build and metadata
-- Root `build.gradle`: declares ModDevGradle, Loom (`net.fabricmc.fabric-loom-remap`) and the publish plugin `apply false`
-  (one plugin classloader); `subprojects {}` gives every module the toolchain, JitPack (WaterMedia, its binaries
-  and WaterConfig) and cursemaven (WaterVision), `compileOnly` WaterConfig + WaterVision, `processResources` expanding every gradle property
-  into `META-INF/neoforge.mods.toml`, `fabric.mod.json` and `pack.mcmeta`, and the jar manifest + stub excludes.
-  `configure(loaders)` wires `commonJava`/`commonResources` (the loader `compileJava` compiles the common sources itself,
-  `compileOnly project(':common')` is IDE visibility only) and the shared `publishMods` (CurseForge `834607`, Modrinth
-  `eBzFuVTM`, `dryRun = false`, changelog from `getChangelogText()` resolved at the root; Modrinth version number =
-  project `version` = `<LOADER>-mc<mc>-v<modversion>`, display name `WF-<LOADER>/mc<mc>/v<modversion>`). `removeSemicolonSpace` walks
-  `*/src/**/*.java`.
+- Root `build.gradle` (the MDK multiloader template plus the WaterFrames blocks): declares ModDevGradle, Loom
+  (`net.fabricmc.fabric-loom-remap`) and the publish plugin (one plugin classloader), checks `modversion` against
+  `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties`. `subprojects {}` gives every
+  module the toolchain and the repositories, each filtered to its groups: Parchment, cursemaven (WaterVision) and
+  JitPack (WaterMedia, its binaries and WaterConfig), plus `compileOnly` WaterConfig + WaterVision. `configure(loaders)`
+  compiles the common sources into each loader jar (`compileOnly project(':common')` is IDE visibility only), copies
+  the common resources, expands the keys of `gradle.properties` as `$key` into `META-INF/neoforge.mods.toml`,
+  `fabric.mod.json` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge `834607`,
+  Modrinth `eBzFuVTM`). The Modrinth version number is the project `version`, `<LOADER>-mc<mc>-v<modversion>`, and the
+  display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens one release holding every loader jar.
+  `-Pprebuilt` points every upload at its jar under `build/libs` with no task behind it, for the CI jobs that upload jars built by an earlier job.
+  `removeSemicolonSpace` walks `*/src/**/*.java`.
+  WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
+  the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
+  The `.github/FUNDING.yml` of the MDK is not part of the mod.
 - `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
-  `compileOnly`, consumable `commonJava`/`commonResources`. `neoforge/build.gradle`: NeoForge `version`, the common AT,
+  `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,
   runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, publishes `jar`. ⚠ The runs set
   `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a forced JLine
   redraws the server `> ` prompt after every log line. `fabric/build.gradle`: Loom with Mojang +
@@ -295,8 +311,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `RenderType.create(... CompositeState)`, the `SoundManager`/`SoundEngine`/`ChannelAccess`/`ChannelHandle` internals for
   `DisplaySound`, `Minecraft.gameThread` and the four `RenderStateShard` constants. ⚠ Keep both files in step (NeoForge
   used to open the first group itself; vanilla does not). ⚠ A Minecraft update must re-check these first.
-- `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`); `watermedia`
-  required BOTH, ordering AFTER. `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
+- `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`). `waterframes` requires
+  `minecraft` (`minecraftrange`) and `watermedia` (BOTH, ordering AFTER). `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
   `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabricloader`
   (`fabricloaderrange`, the oldest loader accepted; the build runs on `fabricloaderversion`), `fabric-api` and
   `watermedia` (`fabricwatermediarange`), suggests `watervision`.

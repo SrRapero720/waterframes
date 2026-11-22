@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "id": "${modid}",
-  "version": "${modversion}",
-  "name": "${modname}",
-  "description": "${mod_description}",
-  "authors": ["${modauthor}"],
+  "id": "$modid",
+  "version": "$modversion",
+  "name": "$modname",
+  "description": "$moddesc",
+  "authors": ["$modauthor"],
   "contact": {
     "homepage": "https://www.curseforge.com/minecraft/mc-mods/waterframes",
-    "sources": "https://github.com/${github_project}",
-    "issues": "https://github.com/${github_project}/issues"
+    "sources": "https://github.com/$github",
+    "issues": "https://github.com/$github/issues"
   },
-  "license": "${modlicense}",
+  "license": "$modlicense",
   "icon": "pack.png",
   "environment": "*",
-  "provides": ["${wateruimodid}"],
+  "provides": ["$wateruimodid"],
   "entrypoints": {
     "main": ["me.srrapero720.waterframes.fabric.WaterFramesFabric"],
     "client": [
@@ -23,11 +23,11 @@
   },
   "accessWidener": "waterframes.accesswidener",
   "depends": {
-    "fabricloader": "${fabricloaderrange}",
-    "minecraft": "${fabricmcrange}",
-    "java": ">=${javaversion}",
+    "fabricloader": "$fabricloaderrange",
+    "minecraft": "$fabricminecraftrange",
+    "java": ">=$javaversion",
     "fabric-api": "*",
-    "watermedia": "${fabricwatermediarange}"
+    "watermedia": "$fabricwatermediarange"
   },
   "suggests": {
     "watervision": "*"

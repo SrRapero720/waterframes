@@ -1,64 +1,71 @@
 modLoader="javafml"
-loaderVersion="${neoforgeloaderrange}"
-issueTrackerURL="https://github.com/${github_project}/issues"
+loaderVersion="$fmlrange"
+issueTrackerURL="https://github.com/$github/issues"
 logoFile="pack.png"
-license="${modlicense}"
+license="$modlicense"
 
 [[mods]]
-	modId="${modid}"
-	version="${modversion}"
-	displayName="${modname}"
+	modId="$modid"
+	version="$modversion"
+	displayName="$modname"
 	displayTest="MATCH_VERSION"
 	displayURL="https://www.curseforge.com/minecraft/mc-mods/waterframes"
-	credits="${modcredits}"
-	authors="${modauthor}"
+	credits="$modcredits"
+	authors="$modauthor"
 	logoFile="pack.png"
 	side="BOTH"
-	description='''${mod_description}'''
+	description='''$moddesc'''
 
 [[mods]]
-	modId="${wateruimodid}"
-	version="${wateruiversion}"
-	displayName="${wateruiname}"
+	modId="$wateruimodid"
+	version="$wateruiversion"
+	displayName="$wateruiname"
 	displayTest="IGNORE_ALL_VERSION"
 	side="CLIENT"
 	logoFile="pack.png"
-	description='''${waterui_description}'''
+	description='''$wateruidesc'''
 
 [[accessTransformers]]
 	file="META-INF/accesstransformer.cfg"
 
-[[dependencies.${modid}]]
+[[dependencies.$modid]]
 	modId="neoforge"
 	type="required"
-	versionRange="${neoforgerange}"
+	versionRange="$neoforgerange"
 	ordering="NONE"
 	side="BOTH"
 
-[[dependencies.${modid}]]
+[[dependencies.$modid]]
+	modId="minecraft"
+	type="required"
+	versionRange="$minecraftrange"
+	ordering="NONE"
+	side="BOTH"
+
+[[dependencies.$modid]]
 	modId="watermedia"
 	type="required"
 	ordering="AFTER"
 	side="BOTH"
-	versionRange="${watermediarange}"
+	versionRange="$watermediarange"
 
-[[dependencies.${modid}]]
-	modId="${wateruimodid}"
+[[dependencies.$modid]]
+	modId="$wateruimodid"
 	type="required"
 	ordering="AFTER"
 	side="CLIENT"
-	versionRange="${wateruirange}"
+	versionRange="$wateruirange"
 
-[[dependencies.${wateruimodid}]]
+[[dependencies.$wateruimodid]]
 	modId="neoforge"
 	type="required"
-	versionRange="${neoforgerange}"
+	versionRange="$neoforgerange"
 	ordering="NONE"
 	side="CLIENT"
 
-[[dependencies.${wateruimodid}]]
+[[dependencies.$wateruimodid]]
 	modId="watermedia"
 	type="required"
 	ordering="AFTER"
 	side="CLIENT"
-	versionRange="${watermediarange}"
+	versionRange="$watermediarange"

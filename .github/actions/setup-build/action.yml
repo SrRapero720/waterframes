@@ -1,0 +1,29 @@
+name: Set up the build
+description: Sets up the Microsoft JDKs and the Gradle version of gradle.properties
+
+runs:
+  using: composite
+  steps:
+    - name: Read build versions
+      id: versions
+      shell: pwsh
+      run: |
+        $properties = Get-Content gradle.properties
+        foreach ($key in 'gradleversion', 'gradlejava', 'javaversion') {
+          $value = (($properties | Select-String "^$key=").Line -split '=', 2)[1]
+          Add-Content $env:GITHUB_OUTPUT "$key=$value"
+        }
+
+    # THE LAST JDK LISTED RUNS GRADLE, THE FIRST ONE SERVES THE TOOLCHAIN OF THE MOD
+    - name: Set up Java
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: microsoft
+        java-version: |
+          ${{ steps.versions.outputs.javaversion }}
+          ${{ steps.versions.outputs.gradlejava }}
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+      with:
+        gradle-version: ${{ steps.versions.outputs.gradleversion }}

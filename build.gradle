@@ -1,35 +1,60 @@
-import me.modmuss50.mpp.ReleaseType
+import groovy.json.JsonOutput
+
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
 
 plugins {
-    // DECLARED ONCE AT THE ROOT SO EVERY MODULE SHARES ONE PLUGIN CLASSLOADER
+    // THE LOADER PLUGINS LOAD ONCE HERE SO EVERY SUBPROJECT SHARES THEIR CLASSES
     id 'net.neoforged.moddev' apply false
     id 'net.fabricmc.fabric-loom-remap' apply false
-    id 'me.modmuss50.mod-publish-plugin' apply false
+    id 'me.modmuss50.mod-publish-plugin'
 }
 
-println "Java: ${System.getProperty 'java.version'}, Gradle Java: ${JavaVersion.current()}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+// ==== VERSIONING ====
+// CODE-MAP.md DECLARES THE SCHEME OF THIS MOD: STABLE VERSIONS USE x.y.z AND PRE-RELEASES x.y.z-<type>.w
+if (!(versiontype in ['ALPHA', 'BETA', 'STABLE'])) throw new GradleException('versiontype must be ALPHA, BETA or STABLE')
+if (!(modversion ==~ (versiontype == 'STABLE' ? /\d+(\.\d+){2}/ : /\d+(\.\d+){2}-/ + versiontype.toLowerCase() + /\.\d+/)))
+    throw new GradleException('STABLE versions use x.y.z, ALPHA and BETA append -<type>.w')
+version = modversion
 
-def templateProps = providers.gradlePropertiesPrefixedBy('').get()
-def loaders = [project(':neoforge'), project(':fabric')]
-def changelogText = getChangelogText()
+def common = project(':common')
+def loaders = modloaders.tokenize(',').collect { project(":${it.trim()}") }
+// THE KEYS OF THIS gradle.properties REACH THE MOD DESCRIPTORS. KEYS OF THE USER HOME STAY OUT, THEY MAY BE SECRETS
+def declared = new Properties()
+file('gradle.properties').withReader('UTF-8') { declared.load(it) }
+def resourceProperties = providers.gradlePropertiesPrefixedBy('').get().subMap(declared.stringPropertyNames())
 
+// THE CHANGELOG OF THIS VERSION ENDS AT THE FIRST BLANK LINE
+def changelogText = file('CHANGELOG.md').readLines('UTF-8').takeWhile { !it.isBlank() }.join('\n')
+def githubRepository = github.toString()
+def release = {
+    changelog = changelogText
+    type = ['ALPHA': ALPHA, 'BETA': BETA, 'STABLE': STABLE][versiontype]
+    maxRetries = publishretries as int
+}
+
+// ==== PROJECTS ====
 subprojects {
     apply plugin: 'java'
-    apply plugin: 'idea'
 
-    base.archivesName = modid
-    // UPPERCASE LOADER: THE JAR NAME AND THE MODRINTH VERSION NUMBER KEEP THE NAMING OF EVERY PREVIOUS RELEASE
-    version = "${project.name.toUpperCase()}-mc$mcversion-v$modversion"
     java.toolchain.languageVersion = JavaLanguageVersion.of(javaversion as int)
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
+    // EVERY REPOSITORY NAMES THE GROUPS IT SERVES, SO NO DEPENDENCY OF ANOTHER ONE GETS ASKED TO IT
     repositories {
-        exclusiveContent { // WATERMEDIA AND WATERCONFIG
-            forRepository { maven { url = 'https://jitpack.io' } }
-            filter { includeGroup 'com.github.SrRapero720' }
+        maven { // PARCHMENT MAPPINGS
+            url = 'https://maven.parchmentmc.org'
+            content { includeGroup 'org.parchmentmc.data' }
         }
-        exclusiveContent { // WATERVISION
-            forRepository { maven { url = 'https://www.cursemaven.com' } }
-            filter { includeGroup 'curse.maven' }
+        maven { // WATERVISION
+            url = 'https://www.cursemaven.com'
+            content { includeGroup 'curse.maven' }
+        }
+        maven { // WATERMEDIA AND WATERCONFIG
+            url = 'https://jitpack.io'
+            content { includeGroup 'com.github.SrRapero720' }
         }
     }
 
@@ -37,84 +62,54 @@ subprojects {
         compileOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
         compileOnly "curse.maven:watervision-1167473:$watervisionversion"
     }
-
-    tasks.withType(JavaCompile).configureEach {
-        options.encoding = 'UTF-8'
-    }
-
-    // ALWAYS RE-EXPAND: GRADLE DOES NOT TRACK EVERY PROJECT PROPERTY AS A TASK INPUT
-    tasks.named('processResources', ProcessResources) {
-        outputs.upToDateWhen { false }
-        filesMatching(['META-INF/neoforge.mods.toml', 'fabric.mod.json', 'pack.mcmeta']) {
-            expand templateProps
-        }
-    }
-
-    tasks.named('jar', Jar) {
-        manifest {
-            attributes([
-                    "Specification-Title"    : modid,
-                    "Specification-Vendor"   : modauthor,
-                    "Specification-Version"  : version,
-                    "Implementation-Title"   : modname,
-                    "Implementation-Version" : modversion,
-                    "Implementation-Vendor"  : modauthor
-            ])
-        }
-        // COMPILE-ONLY STUBS OF THIRD PARTY APIS
-        exclude('org/valkyrienskies/**')
-        exclude('dev/ryanhcode/**')
-    }
 }
 
-// EACH LOADER COMPILES THE COMMON SOURCES ITSELF, AGAINST ITS OWN CLASSPATH: ONE SELF-CONTAINED JAR PER LOADER, AND A
-// LOADER EXTENSION METHOD DECLARED IN COMMON WITHOUT @Override BINDS ON THE LOADER THAT DEFINES IT (SEE CODE-MAP §0)
+// EVERY LOADER COMPILES THE COMMON SOURCES INTO ITS OWN JAR, SO MIXINS FOLLOW THE MAPPINGS OF THAT LOADER
 configure(loaders) {
     apply plugin: 'me.modmuss50.mod-publish-plugin'
 
-    configurations {
-        commonJava { canBeConsumed = false }
-        commonResources { canBeConsumed = false }
+    def loader = name
+    def title = loader.toUpperCase()
+    base.archivesName = modid
+    version = "$title-mc$mcversion-v$modversion"
+
+    // THE IDE RESOLVES THE SHARED CLASSES THROUGH THIS DEPENDENCY, GRADLE COMPILES THEIR SOURCES AGAIN BELOW
+    dependencies { compileOnly project(common.path) }
+    tasks.named('compileJava', JavaCompile) { source common.sourceSets.main.allJava }
+
+    processResources {
+        from common.sourceSets.main.resources
+        inputs.properties(resourceProperties)
+        filesMatching(['META-INF/neoforge.mods.toml', 'fabric.mod.json', 'pack.mcmeta']) {
+            // A BACKSLASH OF THE FILE STAYS A BACKSLASH INSTEAD OF STARTING AN ESCAPE OF THE TEMPLATE ENGINE
+            expand(resourceProperties) { escapeBackslash = true }
+        }
     }
 
-    dependencies {
-        // IDE VISIBILITY ONLY: javac TAKES THE COMMON SOURCES THEMSELVES
-        compileOnly project(':common')
-        commonJava project(path: ':common', configuration: 'commonJava')
-        commonResources project(path: ':common', configuration: 'commonResources')
+    jar {
+        // COMPILE-ONLY STUBS OF THIRD PARTY APIS
+        exclude 'org/valkyrienskies/**', 'dev/ryanhcode/**'
+        manifest.attributes('Specification-Title': modid, 'Specification-Vendor': modauthor, 'Specification-Version': modversion,
+                'Implementation-Title': modname, 'Implementation-Version': modversion, 'Implementation-Vendor': modauthor)
     }
 
-    tasks.named('compileJava', JavaCompile) {
-        dependsOn configurations.commonJava
-        source configurations.commonJava
-    }
-
-    tasks.named('processResources', ProcessResources) {
-        dependsOn configurations.commonResources
-        from configurations.commonResources
-    }
-
-    // THE FILE AND ANY LOADER-ONLY RELATION ARE SET BY EACH MODULE
+    publishMods(release)
     publishMods {
-        displayName = "WF-${project.name.toUpperCase()}/mc$mcversion/v$modversion"
-        type = ReleaseType.valueOf(versiontype.toUpperCase())
-        changelog = changelogText
-        modLoaders.add(project.name)
-        maxRetries = 2
-        dryRun = false
-
+        // LOADERS WHOSE JAR GOES THROUGH A REMAP TASK POINT THIS AT ITS OUTPUT
+        file = tasks.named('jar', Jar).flatMap { it.archiveFile }
+        displayName = "WF-$title/mc$mcversion/v$modversion"
+        modLoaders.add(loader)
         curseforge {
             accessToken = providers.environmentVariable('CURSEFORGE_TOKEN')
             projectId = curseforgeid
             projectSlug = modid
             minecraftVersions.add(mcversion)
             javaVersions.add(JavaVersion.toVersion(javaversion))
-            clientRequired = true
-            serverRequired = true
+            client = true
+            server = true
             requires('watermedia')
             optional('watervision')
         }
-
         modrinth {
             accessToken = providers.environmentVariable('MODRINTH_TOKEN')
             projectId = modrinthid
@@ -125,38 +120,89 @@ configure(loaders) {
     }
 }
 
-// CHANGELOG = EVERY LINE OF CHANGELOG.md UP TO THE FIRST EMPTY ONE
-def getChangelogText() {
-    def result = ""
-    for (String line: file('CHANGELOG.md').readLines('UTF-8')) {
-        if (line.isEmpty()) return result
-        result += line + '\n'
+// ==== PUBLISHING ====
+// THE RELEASE WORKFLOW RUNS EACH PLATFORM AS ITS OWN JOB OVER ONE BUILD: publishGithub, THEN publishCurseforge AND
+// publishModrinth, THEN THE DESCRIPTION SYNC OF EACH STORE. ONE GITHUB RELEASE HOLDS THE JAR OF EVERY LOADER
+publishMods(release)
+publishMods {
+    displayName = "$modname $modversion for Minecraft $mcversion"
+    github {
+        accessToken = providers.environmentVariable('GITHUB_TOKEN')
+        repository = githubRepository
+        commitish = providers.environmentVariable('GITHUB_SHA')
+        // THE RELEASE WORKFLOW CHECKS THAT THE PUSHED TAG IS THIS ONE
+        tagName = "$mcversion-$modversion"
+        // NO MAIN FILE, THE LOADER JARS ARE ALL EQUALS
+        allowEmptyFiles = true
+        additionalFiles.from(loaders.collect { it.publishMods.file })
     }
-    return result
 }
 
-// NORMALIZE ENHANCED-FOR COLONS IN JAVA SOURCES: "for (T x : xs)" -> "for (T x: xs)"
-// (GRADLE PORT OF THE OLD scripts/remove_semicolon_space.ps1)
+// THE PUBLISH JOBS UPLOAD THE JARS THE BUILD JOB KEPT. -Pprebuilt POINTS EVERY UPLOAD AT ITS FILE ON DISK,
+// SO NO TASK STANDS BEHIND IT AND NOTHING GETS COMPILED, PACKAGED OR RESOLVED AGAIN
+if (providers.gradleProperty('prebuilt').present) configure(loaders) {
+    afterEvaluate { publishMods.file = layout.buildDirectory.file("libs/${base.archivesName.get()}-${version}.jar") }
+}
+
+// ==== STORE DESCRIPTIONS ====
+// README.md IS THE STORE PAGE. MODRINTH TAKES IT THROUGH ITS API, CURSEFORGE HAS NO PUBLIC ONE SO IT GOES THROUGH THE
+// AUTHORS SITE EDITOR CALL, SIGNED IN WITH THE CobaltSession AND AuthorsUser COOKIES OF A BROWSER SESSION (IT ANSWERS
+// 401 WITHOUT THE FIRST AND 403 WITHOUT THE SECOND), WHERE DESCRIPTION TYPE 5 IS MARKDOWN
+def readme = providers.fileContents(layout.projectDirectory.file('README.md')).asText
+def userAgent = "$githubRepository/$modversion"
+[
+        [store: 'Modrinth', method: 'PATCH', uri: "https://api.modrinth.com/v2/project/$modrinthid",
+         headers: [Authorization: 'MODRINTH_TOKEN'], cookies: [:], fields: { String text -> [body: text] }],
+        [store: 'Curseforge', method: 'PUT', uri: "https://authors.curseforge.com/_api/projects/description/$curseforgeid",
+         headers: [:], cookies: [CobaltSession: 'CURSEFORGE_SESSION', AuthorsUser: 'CURSEFORGE_AUTHORS_USER'],
+         fields: { String text -> [description: text, descriptionType: 5] }]
+].each { Map page ->
+    // EVERY HEADER AND COOKIE TAKES ITS VALUE FROM THE SECRET IT NAMES
+    Map<String, String> secrets = page.headers + page.cookies
+    def values = secrets.collectEntries { name, secret -> [name, providers.environmentVariable(secret)] }
+    tasks.register("sync${page.store}Description") {
+        group = 'publishing'
+        description = "Replaces the $page.store project description with README.md"
+        doLast {
+            // A SECRET THE REPOSITORY LACKS REACHES THE WORKFLOW AS AN EMPTY VARIABLE
+            def missing = secrets.findAll { name, secret -> !values[name].getOrElse('') }.values()
+            if (missing) throw new GradleException("Missing ${missing.join(', ')}")
+            if (!readme.present) throw new GradleException('README.md is missing')
+            def body = JsonOutput.toJson(page.fields.call(readme.get().replace('\r\n', '\n')))
+            def request = HttpRequest.newBuilder(URI.create(page.uri))
+                    .header('Content-Type', 'application/json')
+                    .header('User-Agent', userAgent)
+                    .timeout(Duration.ofMinutes(1))
+                    .method(page.method, HttpRequest.BodyPublishers.ofString(body))
+            page.headers.each { name, secret -> request.header(name, values[name].get()) }
+            if (page.cookies) request.header('Cookie', page.cookies.collect { name, secret -> "$name=${values[name].get()}" }.join('; '))
+            def response = HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
+            int status = response.statusCode()
+            // AN EXPIRED SESSION OR A TOKEN WITHOUT WRITE ACCESS ANSWERS 401 OR 403
+            def reason = status in [401, 403] ? ", renew ${secrets.values().join(' or ')}" : ''
+            if (status >= 300) throw new GradleException("$page.store refused the description with $status$reason: ${response.body().take(500)}")
+            logger.lifecycle("$page.store description replaced with README.md")
+        }
+    }
+}
+
+// ==== MAINTENANCE ====
+// NORMALIZE ENHANCED-FOR COLONS IN JAVA SOURCES
+def javaSources = fileTree(dir: projectDir, include: '*/src/**/*.java')
 tasks.register('removeSemicolonSpace') {
     group = 'formatting'
-    description = 'Removes the space before the enhanced-for colon across every module src/**/*.java'
-    def sources = fileTree(dir: rootDir, include: '*/src/**/*.java')
+    description = 'Removes the space before the enhanced-for colon in the Java sources of every subproject'
     doLast {
-        // EVERY MATCH STAYS INSIDE ONE LINE SO LINE ENDINGS SURVIVE
-        def regex = ~/(?m)(^[ \t]*for[ \t]*\([^:\r\n]*\w)[ \t]+:/
-        sources.each { file ->
+        // (?m) ANCHORS ^ PER LINE AND [^:;=\r\n] KEEPS EACH MATCH INSIDE ONE LINE
+        // AN '=' OR ';' MEANS A COUNTED for, WHOSE COLONS BELONG TO TERNARIES
+        def regex = ~/(?m)(^[ \t]*for[ \t]*\([^:;=\r\n]*\w)[ \t]+:/
+        javaSources.each { file ->
             def text = file.getText('UTF-8')
             def updated = text.replaceAll(regex, '$1:')
             if (updated == text) return
-
-            def before = text.readLines()
             def after = updated.readLines()
-            before.eachWithIndex { line, i ->
-                if (after[i] != line) {
-                    println "${file.path}:${i + 1}"
-                    println "  - ${line.stripLeading()}"
-                    println "  + ${after[i].stripLeading()}"
-                }
+            text.readLines().eachWithIndex { line, i ->
+                if (after[i] != line) println "$file.path:${i + 1}\n  - ${line.stripLeading()}\n  + ${after[i].stripLeading()}"
             }
             file.write(updated, 'UTF-8')
         }

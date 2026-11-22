@@ -2,28 +2,26 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// PARCHMENT COMES FROM THE neoForge.parchment.* PROPERTIES
 neoForge {
     version = neoforgeversion
-    // THE ACCESS TRANSFORMER LIVES WITH THE COMMON RESOURCES, MODDEVGRADLE ONLY LOOKS INSIDE THIS MODULE BY DEFAULT
-    accessTransformers.from(project(':common').file('src/main/resources/META-INF/accesstransformer.cfg'))
+    // THE ACCESS TRANSFORMER SHIPS WITH THE SHARED RESOURCES, MODDEVGRADLE ONLY LOOKS INSIDE THIS PROJECT
+    accessTransformers.from project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
 
     runs {
         configureEach {
-            // THE IDE RUNS ARE THE SHARED GRADLE TASK CONFIGS IN .run/, THE SAME FOR BOTH LOADERS
+            // THE IDE LAUNCHES THESE GRADLE TASKS THROUGH THE SHARED CONFIGS OF .run/
             disableIdeRun()
-            // THE ROOT run/ KEEPS THE TEST WORLD AND CONFIGS OF THE SINGLE-LOADER DAYS
-            gameDirectory = rootProject.file('run')
             systemProperty 'forge.logging.console.level', 'debug'
-            // THE GAME RUNS UNDER A GRADLE TASK WITH NO TERMINAL: A FORCED JLINE REDRAWS THE SERVER "> " PROMPT AFTER
-            // EVERY LOG LINE, SO IT STAYS OFF AND ONLY THE COLORS ARE KEPT
+            systemProperty 'neoforge.enabledGameTestNamespaces', modid
+            // A FORCED JLINE REDRAWS THE SERVER PROMPT AFTER EVERY LOG LINE UNDER GRADLE, ONLY THE COLORS STAY
             systemProperty 'terminal.jline', 'false'
             systemProperty 'terminal.ansi', 'true'
-            // NAMESPACES TO LOAD GAMETESTS FROM, EMPTY LOADS ALL
-            systemProperty 'neoforge.enabledGameTestNamespaces', modid
         }
 
         client {
             client()
+            gameDirectory = rootProject.file('runs/neoforge')
         }
 
         server {
@@ -43,8 +41,4 @@ neoForge {
 dependencies {
     implementation "com.github.SrRapero720:watermedia:$watermediaversion"
     runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
-}
-
-publishMods {
-    file = tasks.named('jar', Jar).flatMap { it.archiveFile }
 }

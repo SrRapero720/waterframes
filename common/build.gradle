@@ -2,23 +2,15 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-// VANILLA ONLY (NEOFORM, NO LOADER): A LOADER CLASS REFERENCED FROM COMMON FAILS TO COMPILE RIGHT HERE.
-// THE ACCESS TRANSFORMER IS PICKED UP FROM src/main/resources/META-INF/accesstransformer.cfg
+// VANILLA MINECRAFT WITHOUT A LOADER, SO A LOADER CLASS REFERENCED FROM THESE SOURCES FAILS TO COMPILE HERE.
+// PARCHMENT COMES FROM THE neoForge.parchment.* PROPERTIES AND THE ACCESS TRANSFORMER FROM META-INF
 neoForge {
     neoFormVersion = neoformversion
 }
 
+// THE JARS TAKE THESE SOURCES FROM THE LOADER PROJECTS, THIS ONE NEVER SHIPS
+jar.enabled = false
+
 dependencies {
     compileOnly "com.github.SrRapero720:watermedia:$watermediaversion"
-}
-
-// THE LOADER MODULES PULL THESE TO COMPILE AND PACKAGE THE COMMON CODE THEMSELVES
-configurations {
-    commonJava { canBeResolved = false }
-    commonResources { canBeResolved = false }
-}
-
-artifacts {
-    commonJava sourceSets.main.java.sourceDirectories.singleFile
-    commonResources sourceSets.main.resources.sourceDirectories.singleFile
 }

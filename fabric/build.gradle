@@ -2,20 +2,32 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap'
 }
 
-repositories {
-    exclusiveContent { // PARCHMENT
-        forRepository { maven { url = 'https://maven.parchmentmc.org' } }
-        filter { includeGroupAndSubgroups 'org.parchmentmc' }
+loom {
+    // WRITTEN IN MOJMAP NAMES, LOOM REMAPS IT TO INTERMEDIARY FOR PRODUCTION.
+    // IT MUST OPEN THE SAME MEMBERS AS THE ACCESS TRANSFORMER OF THE SHARED RESOURCES
+    accessWidenerPath = file("src/main/resources/${modid}.accesswidener")
+
+    // THE IDE LAUNCHES THESE GRADLE TASKS THROUGH THE SHARED CONFIGS OF .run/
+    runs {
+        client { runDirectory = rootProject.file('runs/fabric') }
+        server { runDirectory = rootProject.file('runs/fabric-server') }
+    }
+
+    mods {
+        register(modid) {
+            sourceSet sourceSets.main
+        }
     }
 }
 
 dependencies {
+    // MOJMAP WITH PARCHMENT, THE SAME NAMES THE COMMON AND NEOFORGE PROJECTS COMPILE AGAINST
     minecraft "com.mojang:minecraft:$mcversion"
-    // THE SAME NAMES AS THE OTHER MODULES: MOJANG MAPPINGS WITH THE PARCHMENT PARAMETERS OF gradle.properties
     mappings loom.layered {
         officialMojangMappings()
-        parchment("org.parchmentmc.data:parchment-${property('neoForge.parchment.minecraftVersion')}:${property('neoForge.parchment.mappingsVersion')}@zip")
+        parchment "org.parchmentmc.data:parchment-${property('neoForge.parchment.minecraftVersion')}:${property('neoForge.parchment.mappingsVersion')}@zip"
     }
+
     modImplementation "net.fabricmc:fabric-loader:$fabricloaderversion"
     modImplementation "net.fabricmc.fabric-api:fabric-api:$fabricapiversion"
 
@@ -25,32 +37,14 @@ dependencies {
     runtimeOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
 }
 
-loom {
-    // MUST OPEN THE SAME MEMBERS AS THE COMMON ACCESS TRANSFORMER
-    accessWidenerPath = file('src/main/resources/waterframes.accesswidener')
-
-    // THE IDE RUNS ARE THE SHARED GRADLE TASK CONFIGS IN .run/
-    runs {
-        client {
-            runDirectory = rootProject.file('runs/fabric')
-        }
-        server {
-            runDirectory = rootProject.file('runs/fabric-server')
-        }
-    }
-}
-
-// THE ACCESS TRANSFORMER COMES ALONG WITH THE COMMON RESOURCES, FABRIC HAS NO USE FOR IT
-tasks.named('processResources', ProcessResources) {
+// FABRIC HAS NO USE FOR THE ACCESS TRANSFORMER OF THE SHARED RESOURCES
+processResources {
     exclude 'META-INF/accesstransformer.cfg'
 }
 
 publishMods {
-    file = tasks.named('remapJar').flatMap { it.archiveFile }
-    curseforge {
-        requires('fabric-api')
-    }
-    modrinth {
-        requires('fabric-api')
-    }
+    // THE PRODUCTION JAR IS THE ONE REMAPPED TO INTERMEDIARY
+    file = remapJar.archiveFile
+    curseforge { requires('fabric-api') }
+    modrinth { requires('fabric-api') }
 }

@@ -1,0 +1,167 @@
+name: Build for Release
+
+# A TAG BUILDS ONCE, PUBLISHES THE GITHUB RELEASE, THEN EACH STORE UPLOADS THOSE FILES AND SYNCS ITS DESCRIPTION WITH
+# README.md, SO A STORE THAT FAILS NEVER HOLDS THE OTHER BACK. RUN BY HAND, IT ONLY SYNCS THE DESCRIPTIONS
+on:
+  push:
+    tags: ["*"]
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Store whose description takes the README of the selected branch or tag
+        type: choice
+        options: [all, curseforge, modrinth]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A TAG PUSHED WITHOUT ITS BUMP WOULD PUBLISH THE PREVIOUS VERSION AGAIN
+      - name: Check the tag is the version
+        shell: pwsh
+        run: |
+          $properties = Get-Content gradle.properties
+          $minecraft = (($properties | Select-String '^mcversion=').Line -split '=', 2)[1]
+          $version = (($properties | Select-String '^modversion=').Line -split '=', 2)[1]
+          if ("$minecraft-$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME is not $minecraft-$version" }
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Build
+        run: gradle build --warning-mode fail
+
+      - name: Keep the release files
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: libs
+          path: "*/build/libs/*.jar"
+          if-no-files-found: error
+          compression-level: 0
+
+  # THE PUBLISH JOBS TAKE THE BUILT JARS, SO -Pprebuilt KEEPS GRADLE FROM COMPILING AND PACKAGING THEM AGAIN
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs
+          digest-mismatch: error
+
+      - name: Publish the GitHub release
+        run: gradle publishGithub -Pprebuilt --warning-mode fail
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  curseforge:
+    needs: release
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs
+          digest-mismatch: error
+
+      - name: Upload to CurseForge
+        run: gradle publishCurseforge -Pprebuilt --warning-mode fail
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+
+  modrinth:
+    needs: release
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs
+          digest-mismatch: error
+
+      - name: Upload to Modrinth
+        run: gradle publishModrinth -Pprebuilt --warning-mode fail
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+
+  # A TAG SYNCS AFTER THE UPLOAD OF ITS OWN STORE, A MANUAL RUN SKIPS THE UPLOADS AND SYNCS THE STORES IT NAMES.
+  # THE SYNC TASKS LIVE IN THE ROOT PROJECT, SO CONFIGURING ON DEMAND LEAVES THE LOADER TOOLCHAINS OUT OF THE RUN
+  curseforge-description:
+    needs: curseforge
+    if: ${{ !cancelled() && (needs.curseforge.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.store != 'modrinth')) }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Sync the CurseForge description
+        run: gradle :syncCurseforgeDescription --configure-on-demand --warning-mode fail
+        env:
+          CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION }}
+          CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER }}
+
+  modrinth-description:
+    needs: modrinth
+    if: ${{ !cancelled() && (needs.modrinth.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.store != 'curseforge')) }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Sync the Modrinth description
+        run: gradle :syncModrinthDescription --configure-on-demand --warning-mode fail
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
