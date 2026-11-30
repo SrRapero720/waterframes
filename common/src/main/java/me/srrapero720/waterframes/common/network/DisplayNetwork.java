@@ -2,6 +2,7 @@ package me.srrapero720.waterframes.common.network;
 
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
+import me.srrapero720.waterframes.client.display.DisplayList;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.packets.ActivePacket;
 import me.srrapero720.waterframes.common.network.packets.ConfigSyncPacket;
@@ -16,6 +17,7 @@ import me.srrapero720.waterframes.common.network.packets.OpenScreenPacket;
 import me.srrapero720.waterframes.common.network.packets.PausePacket;
 import me.srrapero720.waterframes.common.network.packets.PositionPacket;
 import me.srrapero720.waterframes.common.network.packets.PreviousPacket;
+import me.srrapero720.waterframes.common.network.packets.ReloadAllPacket;
 import me.srrapero720.waterframes.common.network.packets.SeekPacket;
 import me.srrapero720.waterframes.common.network.packets.VolumePacket;
 import me.srrapero720.waterframes.common.network.packets.VolumeRangePacket;
@@ -41,7 +43,7 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 public final class DisplayNetwork {
     private static final Marker IT = MarkerManager.getMarker(DisplayNetwork.class.getSimpleName());
     /** Protocol version; bump on any payload or codec change. NeoForge rejects a mismatched client while it joins. */
-    public static final String VERSION = "8";
+    public static final String VERSION = "9";
 
     // REPEATABLE ANOMALIES LOG THEIR FIRST OCCURRENCE ONLY; HANDLERS RUN ON THE MAIN THREAD
     private static boolean rejectWarned;
@@ -73,6 +75,7 @@ public final class DisplayNetwork {
         platform.payload(DataListSyncPacket.TYPE, DataListSyncPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onData);
         platform.payload(OpenScreenPacket.TYPE, OpenScreenPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOpenScreen);
         platform.payload(ConfigSyncPacket.TYPE, ConfigSyncPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onConfigSync);
+        platform.payload(ReloadAllPacket.TYPE, ReloadAllPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onReloadAll);
     }
 
     // ==========================================================================
@@ -129,6 +132,11 @@ public final class DisplayNetwork {
     private static void onOpenScreen(final OpenScreenPacket packet, final Player player) {
         final DisplayTile tile = tile(packet.pos(), player);
         if (tile != null) tile.openScreen(packet.remote());
+    }
+
+    // DisplayList IS CLIENT-ONLY AND THIS BODY ONLY RUNS ON A CLIENT, SO A DEDICATED SERVER NEVER LINKS IT
+    private static void onReloadAll(final ReloadAllPacket packet, final Player player) {
+        DisplayList.reloadAll();
     }
 
     private static void onConfigSync(final ConfigSyncPacket packet, final Player player) {

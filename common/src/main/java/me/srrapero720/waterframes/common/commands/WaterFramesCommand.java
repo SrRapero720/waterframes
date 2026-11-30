@@ -1,21 +1,20 @@
 package me.srrapero720.waterframes.common.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
-import me.srrapero720.waterframes.client.display.DisplayList;
 import me.srrapero720.waterframes.common.block.data.DisplayData;
 import me.srrapero720.waterframes.common.block.data.types.PositionHorizontal;
 import me.srrapero720.waterframes.common.block.data.types.PositionVertical;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
+import me.srrapero720.waterframes.common.network.packets.ReloadAllPacket;
+import me.srrapero720.waterframes.platform.Platform;
 import org.watermedia.api.player.ServerMediaPlayer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -49,7 +48,8 @@ public class WaterFramesCommand {
 
     public static ItemInput[] DEFAULT_INPUTS = new ItemInput[0];
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        var waterframes = Commands.literal("waterframes").requires(WaterFramesCommand::hasPermissions);
+        // THE ROOT IS OPEN TO EVERY PLAYER FOR reload_all, EVERY OTHER BRANCH ASKS FOR PERMISSIONS
+        var waterframes = Commands.literal("waterframes");
 
         var edit = Commands.argument("blockpos", BlockPosArgument.blockPos());
 
@@ -173,8 +173,8 @@ public class WaterFramesCommand {
                 )
         );
 
-        waterframes.then(Commands.literal("edit").then(edit));
-        waterframes.then(Commands.literal("audit")
+        waterframes.then(Commands.literal("edit").requires(WaterFramesCommand::hasPermissions).then(edit));
+        waterframes.then(Commands.literal("audit").requires(WaterFramesCommand::hasPermissions)
                 .then(Commands.literal("author")
                         .then(Commands.argument("blockpos", BlockPosArgument.blockPos())
                                 .executes(c -> auditURLAuthor(getTile(c), c.getSource()))
@@ -187,10 +187,20 @@ public class WaterFramesCommand {
                 )
         );
 
-        waterframes.then(Commands.literal("give")
+        waterframes.then(Commands.literal("give").requires(WaterFramesCommand::hasPermissions)
                 .executes(c -> giveSelfKit(c.getSource()))
                 .then(Commands.argument("targets", EntityArgument.players())
                         .executes(c -> giveKit(c.getSource(), (List<ServerPlayer>) EntityArgument.getPlayers(c, "targets"))))
+        );
+
+        // EVERY DISPLAY OF THE SENDER'S CLIENT REFETCHES ITS MEDIA. A CLIENT COMMAND UNDER THIS ROOT WOULD HIDE THE
+        // OTHER BRANCHES ON FABRIC, IT NEVER FORWARDS A ROOT ITS CLIENT KNOWS
+        waterframes.then(Commands.literal("reload_all").requires(CommandSourceStack::isPlayer)
+                .executes(c -> {
+                    Platform.INSTANCE.toPlayer(c.getSource().getPlayerOrException(), ReloadAllPacket.INSTANCE);
+                    c.getSource().sendSuccess(msgSuccess("waterframes.commands.reload_all.success"), false);
+                    return 1;
+                })
         );
 
         DEFAULT_INPUTS = new ItemInput[] {
@@ -203,13 +213,6 @@ public class WaterFramesCommand {
         };
 
         dispatcher.register(waterframes);
-    }
-
-    /** Registers the client command tree; the source type is whatever the loader's client command system uses. */
-    public static <S> void registerClient(CommandDispatcher<S> dispatcher) {
-        dispatcher.register(LiteralArgumentBuilder.<S>literal("waterframes")
-                .then(LiteralArgumentBuilder.<S>literal("reload_all").executes(c -> watermedia$reloadAll()))
-        );
     }
 
     public static int setUrl(DisplayTile tile, CommandSourceStack source, String url) {
@@ -475,13 +478,6 @@ public class WaterFramesCommand {
         }
 
         return players.size();
-    }
-
-    // CLIENT COMMAND: EVERY DISPLAY ON SCREEN REFETCHES ITS MEDIA AND REBUILDS ITS PLAYER
-    public static int watermedia$reloadAll() {
-        DisplayList.reloadAll();
-        Minecraft.getInstance().player.displayClientMessage(msgSuccessSimple("waterframes.commands.reload_all.success"), false);
-        return 0;
     }
 
     public static <E extends Enum<E>> E getEnum(CommandContext<CommandSourceStack> context, String name, Class<E> enumClass) throws CommandSyntaxException {
