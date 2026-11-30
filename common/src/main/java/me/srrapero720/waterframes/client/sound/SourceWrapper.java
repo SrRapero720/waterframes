@@ -3,10 +3,8 @@ package me.srrapero720.waterframes.client.sound;
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.audio.SoundBuffer;
 import net.minecraft.client.sounds.AudioStream;
-import org.lwjgl.openal.AL;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.AL11;
-import org.lwjgl.openal.SOFTSourceSpatialize;
 
 /**
  * A {@link Channel} over an OpenAL source owned by WaterMedia, the audio twin of the display
@@ -15,10 +13,6 @@ import org.lwjgl.openal.SOFTSourceSpatialize;
  * source it did not create.
  */
 public class SourceWrapper extends Channel {
-    // WITHOUT SPATIALIZE SUPPORT STEREO MEDIA IGNORES 3D ATTENUATION ENTIRELY; CALLERS MUST FALL
-    // BACK TO EMULATED GAIN. THE CLASS ONLY LOADS ONCE AN AL CONTEXT EXISTS, THE READ IS SAFE
-    static final boolean SPATIALIZE = AL.getCapabilities().AL_SOFT_source_spatialize;
-
     private final int source;
     private final DisplaySound owner;
     private volatile boolean dropped;
@@ -31,11 +25,11 @@ public class SourceWrapper extends Channel {
 
     /**
      * Hands the display's range to the engine: full gain until {@code min} blocks, fading
-     * linearly to silence at {@code max}, measured by OpenAL per audio frame. Spatialize forces
-     * multichannel media to obey the model too, downmixed onto the block it plays from.
+     * linearly to silence at {@code max}, measured by OpenAL per audio frame. Only for the mono
+     * sinks of 3D audio, the only sources OpenAL positions.
      */
     public void linearRange(int min, int max) {
-        // THE SOURCE MAY ARRIVE HEAD-LOCKED (DIRECT PATH, OR A PREVIOUS EMULATED RANGE); WORLD POSITIONS NEED IT ABSOLUTE
+        // WATERMEDIA HANDS EVERY SINK LISTENER-RELATIVE, WORLD POSITIONS NEED IT ABSOLUTE
         this.setRelative(false);
         // AL_DISTANCE_MODEL (0xD000) IS THE PER-SOURCE PROPERTY; EXTSourceDistanceModel's
         // CONSTANT (0x200) IS THE alEnable CAPABILITY TOKEN AND RAISES AL_INVALID_ENUM HERE
@@ -43,17 +37,15 @@ public class SourceWrapper extends Channel {
         AL10.alSourcef(this.source, AL10.AL_REFERENCE_DISTANCE, min);
         AL10.alSourcef(this.source, AL10.AL_MAX_DISTANCE, max);
         AL10.alSourcef(this.source, AL10.AL_ROLLOFF_FACTOR, 1.0f);
-        if (SPATIALIZE) AL10.alSourcei(this.source, SOFTSourceSpatialize.AL_SOURCE_SPATIALIZE_SOFT, AL10.AL_TRUE);
     }
 
     /**
-     * Old-school emulated mode: the source rides the listener's head, distance lives in the
-     * gain the owner computes. For distances the engine cannot measure (Sable/VS projections).
+     * Plain audio: the source rides the listener's head and keeps every channel of the media,
+     * the distance lives in the gain the owner computes.
      */
     public void headLocked() {
         this.setRelative(true);
         this.disableAttenuation();
-        if (SPATIALIZE) AL10.alSourcei(this.source, SOFTSourceSpatialize.AL_SOURCE_SPATIALIZE_SOFT, SOFTSourceSpatialize.AL_AUTO_SOFT);
     }
 
     // A STOP FROM MINECRAFT (/stopsound, CATEGORY SLIDER AT ZERO) MEANS "DROP THE SOUND",

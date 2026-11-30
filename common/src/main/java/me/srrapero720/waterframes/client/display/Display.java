@@ -3,6 +3,8 @@ package me.srrapero720.waterframes.client.display;
 import me.srrapero720.waterframes.*;
 import me.srrapero720.waterframes.client.sound.DisplaySound;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
+import me.srrapero720.waterframes.common.compat.sable.SableCompat;
+import me.srrapero720.waterframes.common.compat.valkyrienskies.VSCompat;
 import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import me.srrapero720.waterframes.common.network.packets.MediaReportPacket;
 import me.srrapero720.waterframes.common.util.AlignedBox;
@@ -24,7 +26,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
-import org.lwjgl.openal.AL10;
 
 import java.util.List;
 import java.util.Locale;
@@ -39,8 +40,9 @@ public class Display extends AbstractTexture {
     // MEDIA AND DATA
     private MediaPlayer mediaPlayer;
     private final DisplayTile tile;
-    /** Which source of the media this player opened; the playlist entry decides it. */
+    // THE SOURCE OF THE MEDIA THE PLAYLIST ENTRY PICKED AND THE AUDIO MODE THE ENGINE WAS BUILT FOR, BOTH FIXED AT OPEN
     private final int sourceIndex;
+    private final boolean spatial;
 
     // PLAYBACK STATE
     private int currentVolume = 0;
@@ -59,6 +61,7 @@ public class Display extends AbstractTexture {
     public Display(DisplayTile tile) {
         this.tile = tile;
         this.sourceIndex = tile.data.getSource();
+        this.spatial = spatialMode();
         // THE BLOCK POSITION IS THE DISPLAY'S IDENTITY: ONE TEXTURE NAME PER BLOCK FOR ITS WHOLE LIFE
         BlockPos pos = tile.getBlockPos();
         this.location = WaterFrames.asResource("display_at_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ());
@@ -93,9 +96,10 @@ public class Display extends AbstractTexture {
 
         // THE PLAYER FOLLOWS THE SERVER SESSION: TIME, PLAY STATE AND LOOP ARRIVE AS SNAPSHOTS OVER THE NETWORK,
         // AND THE DRIFT CORRECTION IS WATERMEDIA'S. THE ENGINES ARE BUILT INSIDE THE SUPPLIERS AND OWNED BY THE PLAYER
-        // A SPATIAL ENGINE PLAYS THROUGH POSITIONAL MONO SINKS, WHICH IS WHAT THE STEREO PAIR BELOW NEEDS
+        // 3D AUDIO PLAYS THROUGH POSITIONAL MONO SINKS (THE STEREO PAIR OF tick()), A PLAIN ENGINE KEEPS EVERY CHANNEL
+        // OF THE MEDIA ON ONE LISTENER-RELATIVE SOURCE
         final Minecraft client = Minecraft.getInstance();
-        this.mediaPlayer = PlayerAPI.player(tile.mrl, sourceIndex, () -> PlayerAPI.glEngine(client.gameThread, client), () -> PlayerAPI.alEngine(true));
+        this.mediaPlayer = PlayerAPI.player(tile.mrl, sourceIndex, () -> PlayerAPI.glEngine(client.gameThread, client), () -> PlayerAPI.alEngine(this.spatial));
 
         if (this.mediaPlayer == null) {
             WaterFrames.LOGGER.warn(IT, "Failed to create media player for source {}, no engine available", sourceIndex);
@@ -113,17 +117,13 @@ public class Display extends AbstractTexture {
             // THE GAME OWNS THE GAIN ONCE THE SOUND REGISTERS; STAY SILENT UNTIL THEN
             this.mediaPlayer.mute(true);
         } else {
-            // A RAW SOURCE SITS AT THE WORLD ORIGIN UNDER OPENAL'S DEFAULT DISTANCE MODEL; MADE
-            // LISTENER-RELATIVE SO MONO MEDIA DOESN'T FADE AND PAN AGAINST THE SPAWN COORDINATES
-            final int alSource = this.mediaPlayer.audioSource();
-            if (alSource != MediaPlayer.NO_SOURCE) AL10.alSourcei(alSource, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
-
+            // THE PLAIN SOURCE ARRIVES LISTENER-RELATIVE AND UNATTENUATED, THE DISTANCE LIVES IN THE GAIN WRITTEN HERE
             this.currentVolume = this.rangedVol(this.tile.data.volume, this.tile.data.minVolumeDistance, this.tile.data.maxVolumeDistance);
             this.mediaPlayer.volume(this.currentVolume);
             this.mediaPlayer.mute(this.tile.data.muted);
         }
 
-        WaterFrames.LOGGER.debug(IT, "Created media player for source type: {}", source.type());
+        WaterFrames.LOGGER.debug(IT, "Created media player for source type: {} with {} audio", source.type(), this.spatial ? "3D" : "plain");
     }
 
     // =========================================================================
@@ -135,9 +135,14 @@ public class Display extends AbstractTexture {
         return this.mediaPlayer;
     }
 
-    /** Index of that source inside the media, which is what the playlist entry pointed at. */
-    public int sourceIndex() {
-        return this.sourceIndex;
+    /** Returns whether this player plays 3D audio from the edges of the picture, or plain stereo faded by distance. */
+    public boolean spatial() {
+        return this.spatial;
+    }
+
+    /** Returns whether this player no longer plays what the viewer asks for: another source of the media or another audio mode. */
+    public boolean stale() {
+        return this.sourceIndex != this.tile.data.getSource() || this.spatial != spatialMode();
     }
 
     // =========================================================================
@@ -248,9 +253,9 @@ public class Display extends AbstractTexture {
         // ENGINE BECOMES ITS ONLY WRITER; A LIVE TOGGLE INTO INTEGRATION ARRIVES HERE WITH THE GAIN STILL DIRECT
         this.mediaPlayer.mute(true);
 
-        // STEREO: THE PRIMARY SINK TAKES THE LEFT CHANNEL AND A SECOND ONE THE RIGHT, EACH REGISTERED AS ITS OWN
-        // GAME SOUND AT ITS EDGE OF THE PICTURE; MONO MEDIA PLAYS THE SAME SIGNAL ON BOTH. WITHOUT SINKS (OR WHEN
-        // THE ENGINE REFUSES ONE) THE SINGLE SOURCE PLAYS CENTRED
+        // 3D: THE PRIMARY SINK TAKES THE LEFT CHANNEL AND A SECOND ONE THE RIGHT, EACH REGISTERED AS ITS OWN GAME SOUND AT
+        // ITS EDGE OF THE PICTURE, MONO MEDIA PLAYS THE SAME SIGNAL ON BOTH. A REFUSED SINK LEAVES THE PRIMARY CENTRED, AND
+        // A PLAIN ENGINE HAS NO SINKS: ITS ONE SOURCE PLAYS EVERY CHANNEL FROM THE VIEWER'S HEAD
         List<ALEngine.Sink> sinks = this.mediaPlayer.sinks();
         try {
             if (!sinks.isEmpty() && sinks.size() < 2 && this.mediaPlayer.addSink(ALEngine.Mix.RIGHT) != null) sinks = this.mediaPlayer.sinks();
@@ -402,8 +407,8 @@ public class Display extends AbstractTexture {
 
     /**
      * Gain for the Minecraft sound instance; master and category belong to the engine, and so
-     * does the distance since OpenAL attenuates the source itself. {@code ranged} folds the
-     * emulated falloff back in for the distances the engine cannot measure.
+     * does the distance since OpenAL attenuates 3D audio itself. {@code ranged} folds the
+     * display's own falloff in for audio that plays from the viewer's head.
      */
     public float soundVol(boolean ranged) {
         if (this.tile.data.muted) return 0;
@@ -433,4 +438,11 @@ public class Display extends AbstractTexture {
         return volume;
     }
 
+    // 3D AUDIO NEEDS THE GAME ENGINE TO PLACE ITS SINKS AND A DISTANCE OPENAL CAN MEASURE, WHICH SABLE AND VS
+    // PROJECTIONS ARE NOT. EVERYTHING ELSE PLAYS PLAIN STEREO WITH THE DISPLAY'S OWN FALLOFF, LIKE WATERFRAMES 2.1
+    private static boolean spatialMode() {
+        return WaterFramesConfig.soundIntegration() && WaterFramesConfig.spatialAudio()
+                && !(SableCompat.installed() && WaterFramesConfig.sableCompat())
+                && !(VSCompat.installed() && WaterFramesConfig.vsEurekaCompat());
+    }
 }

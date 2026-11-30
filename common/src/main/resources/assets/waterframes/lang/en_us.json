@@ -159,6 +159,8 @@
     "waterframes.gui.source.unknown": "unknown",
 
     "waterframes.gui.mute": "mute",
+    "waterframes.gui.spatial_audio": "3D audio",
+    "waterframes.gui.spatial_audio.tooltip": "Sounds from the edges of the picture. Off: plain stereo that fades with distance",
     "waterframes.gui.mirror.short": "mirror",
     "waterframes.gui.contrast": "Contrast",
     "waterframes.gui.saturation": "Saturation",

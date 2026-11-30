@@ -218,6 +218,14 @@ public final class WaterFramesConfig {
         })
         public static boolean soundEngineIntegration = true;
 
+        @Spec.Field
+        @Comment({
+                "Plays display audio in 3D: the left and right channels come from the edges of the picture",
+                "Disable to hear plain stereo that fades with distance from the block, like WaterFrames 2.1",
+                "Requires soundEngineIntegration, without it the audio is always plain stereo"
+        })
+        public static boolean spatialAudio = true;
+
         private Client() {}
 
         @Spec(value = "overrideConfig", disableStatic = true)
@@ -298,6 +306,11 @@ public final class WaterFramesConfig {
     public static int maxVolDis(int value) { return Math.clamp(value, 0, maxVolDis()); }
     public static boolean useMasterVolume() { return Server.multimedia.masterVolume; }
     public static boolean soundIntegration() { return Client.soundEngineIntegration; }
+    public static boolean spatialAudio() { return Client.spatialAudio; }
+    public static void spatialAudio(boolean value) {
+        Client.spatialAudio = value;
+        if (clientSpec != null) clientSpec.setDirty(true);
+    }
     public static boolean vsEurekaCompat() { return Server.multimedia.vsEurekaCompat; }
     public static boolean sableCompat() { return Server.multimedia.sableCompat; }
 

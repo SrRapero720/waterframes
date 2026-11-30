@@ -224,6 +224,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         // TOGGLE PAYLOADS AND ROW TOKENS ARRIVE AT args[1], AFTER THE ELEMENT id (§12.1, §12.2)
         this.registerUIEvent("mute", args -> tile.setMute(true, Boolean.parseBoolean(args[1])));
         this.registerUIEvent("shaderMode", args -> WaterFramesConfig.shaderMode(Boolean.parseBoolean(args[1])));
+        this.registerUIEvent("spatialAudio", args -> WaterFramesConfig.spatialAudio(Boolean.parseBoolean(args[1])));
         this.registerUIEvent("submit", this::submit);
         this.registerUIEvent("upload", () -> this.openDialog(new UploadScreen(this::append)));
         this.registerUIEvent("deleteSource", this::deleteSelected);
@@ -279,6 +280,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerVar("flip_x", () -> tile.data.flipX);
         this.registerVar("flip_y", () -> tile.data.flipY);
         this.registerVar("shader_mode", WaterFramesConfig::shaderMode);
+        this.registerVar("spatial_audio", WaterFramesConfig::spatialAudio);
         this.registerVar("pos_x", () -> tile.data.getPosX().name());
         this.registerVar("pos_y", () -> tile.data.getPosY().name());
     }

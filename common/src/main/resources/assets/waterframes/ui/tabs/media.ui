@@ -27,6 +27,7 @@ final var audio_offset
 final var speed
 final var speed_min
 final var speed_max
+final var spatial_audio
 
 root[tabIcon=icon_multimedia, tabTooltip="translatable:waterframes.gui.tab.media",
      orientation=VERTICAL, align=STRETCH, width=FILL, height=FILL, spacing=4]
@@ -40,6 +41,9 @@ Parent[orientation=HORIZONTAL, spacing=6, width=FILL, align=CENTER] {
         Slider[id="media/volume_max", width=FILL, height=14, min=0, max=max_volume_distance, stepped=true, format=BLOCKS, value=volume_max, icon=icon_volume_max, tooltip="translatable:waterframes.gui.icon.volume_max", onValueCommit=commit()]
         Parent[orientation=HORIZONTAL, align=CENTER, spacing=6, width=FILL] {
             Switch[id="media/mute", component="translatable:waterframes.gui.mute", value=muted, textScale=0.75, onToggle=mute()]
+            // THIS VIEWER'S AUDIO MODE FOR EVERY DISPLAY, NOT A SETTING OF THIS ONE
+            Switch[id="media/spatial_audio", component="translatable:waterframes.gui.spatial_audio", value=spatial_audio,
+                   tooltip="translatable:waterframes.gui.spatial_audio.tooltip", textScale=0.75, onToggle=spatialAudio()]
             StateButton[id="media/audio_offset", width=25, height=14, padding=0, shadow=false, visible=projects,
                         tooltip=audio_pos_tooltip, states={icon_audio_block, icon_audio_picture, icon_audio_center},
                         state=audio_offset, onClick=commit()]

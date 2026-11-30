@@ -135,6 +135,8 @@
     "waterframes.gui.show_model": "bloque",
     "waterframes.gui.lit": "emitir luz",
     "waterframes.gui.shader_mode": "modo shaders",
+    "waterframes.gui.spatial_audio": "audio 3D",
+    "waterframes.gui.spatial_audio.tooltip": "Suena desde los bordes de la imagen. Apagado: estereo normal que baja con la distancia",
 
     "waterframes.gui.reload": "Recargar",
     "waterframes.gui.save": "Guardar"

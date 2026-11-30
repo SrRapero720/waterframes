@@ -229,8 +229,9 @@ public class DisplayTile extends BlockEntity {
             this.reload();
         }
 
-        // ONE MEDIA HOLDS SEVERAL SOURCES, AND MOVING BETWEEN THEM IS A NEW PLAYER JUST THE SAME
-        if (this.display != null && this.display.sourceIndex() != this.data.getSource()) this.cleanDisplay();
+        // ONE MEDIA HOLDS SEVERAL SOURCES AND THE AUDIO ENGINE IS BUILT WITH THE PLAYER, SO MOVING TO ANOTHER SOURCE OR
+        // AUDIO MODE IS A NEW PLAYER JUST THE SAME
+        if (this.display != null && this.display.stale()) this.cleanDisplay();
 
         // A LINK STILL EXPIRED RIGHT AFTER BEING ASKED AGAIN IS AS FRESH AS IT GETS (THIS CLOCK RUNS AHEAD OF THE
         // SITE'S): IT PLAYS AS IT IS INSTEAD OF BEING ASKED FOREVER

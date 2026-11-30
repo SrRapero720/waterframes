@@ -1,11 +1,8 @@
 package me.srrapero720.waterframes.client.sound;
 
-import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.client.display.Display;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
-import me.srrapero720.waterframes.common.compat.sable.SableCompat;
-import me.srrapero720.waterframes.common.compat.valkyrienskies.VSCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
@@ -58,6 +55,8 @@ public class DisplaySound extends AbstractTickableSoundInstance {
         this.channel = new SourceWrapper(source, this);
         // DISTANCE FALLOFF IS THE DISPLAY'S OWN MIN/MAX RANGE; THE ENGINE ONLY PANS THE POSITION
         this.attenuation = Attenuation.NONE;
+        // WITHOUT 3D AUDIO THE SOURCE RIDES THE LISTENER'S HEAD, AND THE INSTANCE SAYS SO TO THE ENGINE AND AUDIO MODS
+        this.relative = !display.spatial();
         this.refresh();
     }
 
@@ -136,11 +135,11 @@ public class DisplaySound extends AbstractTickableSoundInstance {
         this.refresh();
     }
 
-    // GAIN, PITCH AND POSITION ARE RE-READ BY THE ENGINE EVERY TICK; MUTE IS JUST GAIN ZERO.
-    // THE RANGE BELONGS TO OPENAL: DISTANCE IS MEASURED PER AUDIO FRAME AGAINST THE REAL 3D
-    // POSITION, THE PER-TICK VOLUME EMULATION ONLY SURVIVES WHERE THE ENGINE CANNOT MEASURE
+    // GAIN, PITCH AND POSITION ARE RE-READ BY THE ENGINE EVERY TICK; MUTE IS JUST GAIN ZERO. IN 3D THE RANGE
+    // BELONGS TO OPENAL, MEASURED PER AUDIO FRAME AGAINST THE REAL POSITION. HEAD-LOCKED AUDIO FADES BY THE
+    // DISPLAY'S OWN FALLOFF ON EVERY TICK
     private void refresh() {
-        if (emulated()) {
+        if (this.relative) {
             this.x = 0;
             this.y = 0;
             this.z = 0;
@@ -159,20 +158,12 @@ public class DisplaySound extends AbstractTickableSoundInstance {
         this.pitch = this.display.player().speed();
     }
 
-    // ONLY FORWARDS CHANGES TO THE SOURCE; min BELOW ZERO MEANS THE EMULATED HEAD-LOCKED MODE
+    // ONLY FORWARDS CHANGES TO THE SOURCE; min BELOW ZERO MEANS HEAD-LOCKED
     private void range(int min, int max) {
         if (this.rangeMin == min && this.rangeMax == max) return;
         this.rangeMin = min;
         this.rangeMax = max;
         if (min < 0) this.channel.headLocked();
         else this.channel.linearRange(min, max);
-    }
-
-    // SABLE/VS DISTANCES CROSS SUB-LEVEL PROJECTIONS OPENAL CANNOT SEE, AND WITHOUT SPATIALIZE
-    // SUPPORT STEREO MEDIA WOULD DODGE THE ENGINE'S ATTENUATION; BOTH STAY ON EMULATED GAIN
-    private static boolean emulated() {
-        return !SourceWrapper.SPATIALIZE
-                || (SableCompat.installed() && WaterFramesConfig.sableCompat())
-                || (VSCompat.installed() && WaterFramesConfig.vsEurekaCompat());
     }
 }
