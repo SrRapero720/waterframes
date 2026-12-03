@@ -346,7 +346,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   (`net.fabricmc.fabric-loom-remap`) and the publish plugin (one plugin classloader), checks `modversion` against
   `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties`. `subprojects {}` gives every
   module the toolchain and the repositories, each filtered to its groups: Parchment, cursemaven (WaterVision) and
-  JitPack (WaterMedia, its binaries and WaterConfig), plus `compileOnly` WaterConfig + WaterVision. `configure(loaders)`
+  JitPack (WaterMedia, its binaries and WaterConfig), plus `compileOnly` WaterConfig. `configure(loaders)`
   compiles the common sources into each loader jar (`compileOnly project(':common')` is IDE visibility only), copies
   the common resources, expands the keys of `gradle.properties` as `$key` into `META-INF/neoforge.mods.toml`,
   `fabric.mod.json` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge `834607`,
@@ -359,13 +359,13 @@ Quick session notes, pending tasks and reminders (owner and agents).
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
   the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
-- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
+- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia + WaterVision
   `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,
-  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, publishes `jar`. ⚠ The runs set
+  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, WaterVision `compileOnly`, publishes `jar`. ⚠ The runs set
   `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a forced JLine
   redraws the server `> ` prompt after every log line. `fabric/build.gradle`: Loom with Mojang +
   Parchment (the `neoForge.parchment.*` keys), Fabric Loader + API, WaterMedia `modImplementation` + binaries
-  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the access
+  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the Fabric build of WaterVision `modCompileOnly` (`fabricwatervisionversion`: the NeoForge one carries NeoForge `Dist` annotations javac warns about), the access
   widener, run dirs through `runDirectory` (`runDir` is deprecated), the AT excluded from resources, publishes
   `remapJar` and requires `fabric-api`.
 - `accesstransformer.cfg` (common) and `waterframes.accesswidener` (fabric) open the same members: `RenderType$CompositeState`,

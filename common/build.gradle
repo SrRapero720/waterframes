@@ -13,4 +13,5 @@ jar.enabled = false
 
 dependencies {
     compileOnly "com.github.SrRapero720:watermedia:$watermediaversion"
+    compileOnly "curse.maven:watervision-1167473:$watervisionversion"
 }

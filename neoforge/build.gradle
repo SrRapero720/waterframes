@@ -41,4 +41,5 @@ neoForge {
 dependencies {
     implementation "com.github.SrRapero720:watermedia:$watermediaversion"
     runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
+    compileOnly "curse.maven:watervision-1167473:$watervisionversion"
 }

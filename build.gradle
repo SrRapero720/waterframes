@@ -61,7 +61,6 @@ subprojects {
 
     dependencies {
         compileOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
-        compileOnly "curse.maven:watervision-1167473:$watervisionversion"
     }
 }
 
