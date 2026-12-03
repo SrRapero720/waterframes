@@ -39,3 +39,7 @@ MEMORY-UI.md
 
 # Dev run logs
 logs/
+
+# GitHub CLI token handoff
+/token
+/token.*
