@@ -4,7 +4,7 @@
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
 behavior, API, layout or rules, update the matching section (never leave it describing the old code).
 Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`), multiloader since 2026-11-04 on branch `1.21.1` (Minecraft 1.21.1,
-NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.2,
+NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.4,
 WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are
 exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
@@ -13,9 +13,8 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 Quick session notes, pending tasks and reminders (owner and agents).
 
-- PENDING before the first tag release (2026-12-03): GitHub's default branch to `1.21.1`, the repository secrets
-  `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` (only `DISCORD_WEBHOOK`
-  exists), push `1.21.1` and merge it into `1.20.1` (still on the old `build-release.yml`).
+- 2026-12-03: the five release secrets exist. `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` are browser cookies
+  of authors.curseforge.com, renew both when the description sync answers 401 or 403.
 
 ## SCRAPPED IDEAS
 
@@ -100,7 +99,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
       `syncModrinthDescription`), by hand with a `store` choice.
     - `build-test.yml` builds every push and pull request and keeps the jars as `libs-<commit>`.
     - ⚠ GitHub's default branch must be `1.21.1`: the plan refuses a tag outside it and the Actions page lists only the
-      hand-run workflows of that branch. On 2026-12-03 it was still `1.20.1`.
+      hand-run workflows of that branch.
     - ⚠ Never create the release from the GitHub page (`publishGithub` fails on the existing one). After a partial
       publish use "Re-run failed jobs": "Re-run all jobs" stops at the plan because the branch tags exist by then.
     - Secrets: `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION`, `CURSEFORGE_AUTHORS_USER` and
