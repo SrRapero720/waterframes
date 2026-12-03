@@ -29,6 +29,16 @@ Quick session notes, pending tasks and reminders (owner and agents).
   The changelog stays uncommitted on code changes and only lands in version bump commits together with the `modversion`
   and `versiontype` lines of `gradle.properties`.
   ⚠ Port branches (`1.20.1`) merge this file as it is: a port is one entry here, never a changelog of its own.
+- **Branch model (2026-11-22): merge, never rebase.** Shared with Chloride and the MDK template.
+  - `1.21.1` is the master. A version branch is its parent plus a single port commit: `1.21.1` → `1.20.1`. The
+    WaterFrames 2 branches (`26.2`, `1.20.1-fabric`, `1.21.1-fabric`) stay outside the chain.
+  - New work lands on master and reaches a version branch through a merge of its parent. The adaptation to that
+    Minecraft version goes in the merge commit or right after it. ⚠ A version branch is never rebased, cherry-picked
+    into or rewritten.
+  - A port commit stays surgical: same files, names and order as its parent, every needless difference turns into a
+    conflict of every later merge.
+  - The bump commit is made on master only. Its tag releases master and the head of every branch of `releasebranches`.
+  - A replaced branch is parked with the `-old` suffix, never deleted.
 - **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.1`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
   The root `build.gradle` refuses a `modversion` that does not match its `versiontype`.
 - **Build layout:** the scripts follow the multiloader template of the MDK (`A:\dev\java\mdk`, branch
@@ -66,13 +76,33 @@ Quick session notes, pending tasks and reminders (owner and agents).
     (`runs/fabric-server`). The root `run/` still holds the test worlds of the single-loader days and no run opens it.
     Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one), named
     `waterframes-<LOADER>-mc<mc>-v<modversion>.jar` with the loader uppercase like every previous release.
-  - Releases: pushing the tag `<mcversion>-<modversion>` runs `.github/workflows/build-release.yml`: one build, the
-    GitHub release with both jars, CurseForge and Modrinth as separate jobs, then `README.md` as the description of each
-    store (`syncCurseforgeDescription`, `syncModrinthDescription`). It needs the repository secrets `CURSEFORGE_TOKEN`,
-    `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER`. `build-test.yml` builds every push and pull
-    request. The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env
-    vars) still runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the tokens into `.run/` (tracked).
-    Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
+  - Releases: bump on master (`modversion`, `versiontype`, `CHANGELOG.md`), merge it into every branch of
+    `releasebranches` (`gradle.properties`), push the branches, then create the tag `<mcversion>-<modversion>` on master's
+    bump commit and push it on its own (`git tag -m "<tag>" <tag>`, `git push origin <tag>`). The five workflows are
+    identical on every branch and come from the MDK template.
+    - ⚠ The owner's git signs tags (`tag.gpgsign=true`, ssh), so a tag needs a message: a bare `git tag <name>` stops
+      with "no tag message?". The plan step handles annotated tags.
+    - `release.yml` (runs on the tag): `plan` checks that the tag equals the version of its commit, that the commit is on
+      the default branch of GitHub, that the four secrets exist and that every release branch exists, holds the tagged
+      commit, carries the same `modversion` and `versiontype` and has a free tag (`<its mcversion>-<modversion>`). Then
+      every branch builds before anything is published, one `publish.yml` call per branch, and
+      `sync-descriptions.yml` with the README of the tag.
+    - `publish.yml` ("Publish a commit", called only): `publishGithub`, then `publishCurseforge` and `publishModrinth`,
+      all with `-Pprebuilt`. Its first step stops when the tag already sits on another commit, as a release deleted
+      on GitHub leaves its tag behind.
+    - `release-branch.yml` ("Release a branch", by hand only): builds the head of the selected branch and calls
+      `publish.yml`, for a branch the tag left out or failed to publish.
+    - `sync-descriptions.yml`: `README.md` as the description of each store (`syncCurseforgeDescription`,
+      `syncModrinthDescription`), by hand with a `store` choice.
+    - `build-test.yml` builds every push and pull request and keeps the jars as `libs-<commit>`.
+    - ⚠ GitHub's default branch must be `1.21.1`: the plan refuses a tag outside it and the Actions page lists only the
+      hand-run workflows of that branch. On 2026-11-22 it was still `1.20.1`.
+    - ⚠ Never create the release from the GitHub page (`publishGithub` fails on the existing one). After a partial
+      publish use "Re-run failed jobs": "Re-run all jobs" stops at the plan because the branch tags exist by then.
+    - Secrets: `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER`.
+    - The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env vars) still
+      runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the tokens into `.run/` (tracked).
+    - Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
   - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`NeoForge Client|Server`, `Fabric Client|Server`,
     each calling the matching task above, debuggable as is). ⚠ ModDevGradle IDE runs stay off (`disableIdeRun()`) and
     Loom writes none for a subproject: generated `Application` runs would duplicate them and go stale on layout changes.
@@ -91,7 +121,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 | `neoforge/src/main/` | `waterframes/neoforge/` (`NeoForgePlatform`, `WaterFramesNeoForge`, `WaterFramesNeoForgeClient`), `waterui/neoforge/WaterUINeoForge`, `META-INF/neoforge.mods.toml`, `META-INF/services` |
 | `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
 | `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
-| `.github/` | `actions/setup-build` (JDKs and Gradle from `gradle.properties`), `workflows/build-test.yml`, `workflows/build-release.yml` |
+| `.github/` | `actions/setup-build` (JDKs and Gradle from `gradle.properties`), `workflows/build-test.yml`, `release.yml`, `publish.yml`, `release-branch.yml`, `sync-descriptions.yml` |
 | Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
 
 ## 2. Blocks, tiles and geometry (`common/block/**`, `common/util/geo/**`)
@@ -311,7 +341,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   the common resources, expands the keys of `gradle.properties` as `$key` into `META-INF/neoforge.mods.toml`,
   `fabric.mod.json` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge `834607`,
   Modrinth `eBzFuVTM`). The Modrinth version number is the project `version`, `<LOADER>-mc<mc>-v<modversion>`, and the
-  display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens one release holding every loader jar.
+  display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens one release holding every loader jar
+  on the checked out commit (`git rev-parse HEAD`): a version branch is released by the run of master's tag, where `GITHUB_SHA` names master.
   `-Pprebuilt` points every upload at its jar under `build/libs` with no task behind it, for the CI jobs that upload jars built by an earlier job.
   `removeSemicolonSpace` walks `*/src/**/*.java`.
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,

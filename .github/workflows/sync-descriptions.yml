@@ -1,0 +1,67 @@
+name: Sync the store descriptions
+
+# README.md IS THE STORE PAGE. RUN BY HAND IT TAKES THE README OF THE SELECTED BRANCH OR TAG, THE RELEASE WORKFLOW
+# CALLS IT FOR THE README OF ITS TAG
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Store whose description gets replaced
+        type: choice
+        options: [all, curseforge, modrinth]
+        default: all
+  workflow_call:
+    inputs:
+      store:
+        description: Store whose description gets replaced (all, curseforge or modrinth)
+        type: string
+        default: all
+    secrets:
+      MODRINTH_TOKEN:
+        required: true
+      CURSEFORGE_SESSION:
+        required: true
+      CURSEFORGE_AUTHORS_USER:
+        required: true
+
+permissions:
+  contents: read
+
+# THE SYNC TASKS LIVE IN THE ROOT PROJECT, SO CONFIGURING ON DEMAND LEAVES THE LOADER TOOLCHAINS OUT OF THE RUN
+jobs:
+  curseforge:
+    if: ${{ inputs.store != 'modrinth' }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Sync the CurseForge description
+        run: gradle :syncCurseforgeDescription --configure-on-demand --warning-mode fail
+        env:
+          CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION }}
+          CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER }}
+
+  modrinth:
+    if: ${{ inputs.store != 'curseforge' }}
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Sync the Modrinth description
+        run: gradle :syncModrinthDescription --configure-on-demand --warning-mode fail
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

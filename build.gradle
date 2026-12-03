@@ -121,16 +121,17 @@ configure(loaders) {
 }
 
 // ==== PUBLISHING ====
-// THE RELEASE WORKFLOW RUNS EACH PLATFORM AS ITS OWN JOB OVER ONE BUILD: publishGithub, THEN publishCurseforge AND
-// publishModrinth, THEN THE DESCRIPTION SYNC OF EACH STORE. ONE GITHUB RELEASE HOLDS THE JAR OF EVERY LOADER
+// THE RELEASE WORKFLOWS RUN EACH PLATFORM AS ITS OWN JOB OVER ONE BUILD: publishGithub, THEN publishCurseforge AND
+// publishModrinth. ONE GITHUB RELEASE HOLDS THE JAR OF EVERY LOADER
 publishMods(release)
 publishMods {
     displayName = "$modname $modversion for Minecraft $mcversion"
     github {
         accessToken = providers.environmentVariable('GITHUB_TOKEN')
         repository = githubRepository
-        commitish = providers.environmentVariable('GITHUB_SHA')
-        // THE RELEASE WORKFLOW CHECKS THAT THE PUSHED TAG IS THIS ONE
+        // THE CHECKED OUT COMMIT. A VERSION BRANCH IS RELEASED BY THE RUN OF ANOTHER REF, SO GITHUB_SHA NAMES THE WRONG ONE
+        commitish = providers.exec { commandLine 'git', 'rev-parse', 'HEAD' }.standardOutput.asText.map { it.trim() }
+        // THE DEFAULT BRANCH GETS THIS TAG PUSHED BY HAND TO START THE RELEASE, EVERY OTHER BRANCH GETS IT CREATED HERE
         tagName = "$mcversion-$modversion"
         // NO MAIN FILE, THE LOADER JARS ARE ALL EQUALS
         allowEmptyFiles = true

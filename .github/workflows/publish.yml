@@ -1,0 +1,112 @@
+name: Publish a commit
+
+# PUBLISHES THE GITHUB RELEASE OF ONE BUILT COMMIT, THEN EACH STORE UPLOADS THE SAME FILES, SO A STORE THAT FAILS
+# NEVER HOLDS THE OTHER BACK. THE RELEASE WORKFLOWS BUILD THE COMMIT FIRST AND CALL THIS ONE
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: Commit to release, already built by the caller
+        type: string
+        required: true
+    secrets:
+      CURSEFORGE_TOKEN:
+        required: true
+      MODRINTH_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+# THE PUBLISH JOBS TAKE THE BUILT JARS, SO -Pprebuilt KEEPS GRADLE FROM COMPILING AND PACKAGING THEM AGAIN
+jobs:
+  github:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      # THE RELEASE REUSES A TAG THAT EXISTS, SO ONE LEFT ON ANOTHER COMMIT WOULD END UP NAMING FILES IT NEVER BUILT
+      - name: Check the tag is free or sits on this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          value() { tr -d '\r' < gradle.properties | sed -n "s/^$1[[:space:]]*[=:][[:space:]]*//p"; }
+          tag="$(value mcversion)-$(value modversion)"
+          # THE LISTING ANSWERS EMPTY FOR A FREE TAG, SO A FAILURE OF THE API STOPS THE RELEASE INSTEAD OF PASSING AS FREE
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -qxF -- "refs/tags/$tag" <<< "$refs"; then
+            found=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
+            if [ "$found" != "$(git rev-parse HEAD)" ]; then echo "::error::Tag $tag already exists on commit $found"; exit 1; fi
+          fi
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs-${{ inputs.commit }}
+          digest-mismatch: error
+
+      - name: Publish the GitHub release
+        run: gradle publishGithub -Pprebuilt --warning-mode fail
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  curseforge:
+    needs: github
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs-${{ inputs.commit }}
+          digest-mismatch: error
+
+      - name: Upload to CurseForge
+        run: gradle publishCurseforge -Pprebuilt --warning-mode fail
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+
+  modrinth:
+    needs: github
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Take the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: libs-${{ inputs.commit }}
+          digest-mismatch: error
+
+      - name: Upload to Modrinth
+        run: gradle publishModrinth -Pprebuilt --warning-mode fail
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

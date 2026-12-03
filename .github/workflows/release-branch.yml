@@ -1,0 +1,29 @@
+name: Release a branch
+
+# RUN BY HAND FROM THE ACTIONS PAGE, IT BUILDS AND RELEASES THE HEAD OF THE SELECTED BRANCH.
+# FOR A BRANCH THE TAG OF THE DEFAULT BRANCH LEFT OUT OR FAILED TO PUBLISH
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A SECOND RUN OF THE SAME BRANCH WAITS FOR THE FIRST ONE, WHOSE GITHUB RELEASE THEN MAKES IT FAIL
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-test.yml
+
+  publish:
+    needs: build
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      commit: ${{ github.sha }}
+    secrets:
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

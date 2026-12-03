@@ -1,0 +1,120 @@
+name: Release
+
+# THE DEFAULT BRANCH RUNS THE RELEASES. THE TAG OF ITS BUMP RELEASES THAT COMMIT AND THE HEAD OF EVERY BRANCH LISTED
+# IN releasebranches OF gradle.properties. EACH OF THEM MUST HOLD THE TAGGED COMMIT AND ITS VERSION, AND ALL OF THEM
+# MUST BUILD, OTHERWISE NOTHING GETS PUBLISHED
+on:
+  push:
+    tags: ["*"]
+
+permissions:
+  contents: read
+
+# TWO RELEASES AT ONCE WOULD RACE FOR THE SAME TAGS AND STORE FILES
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-22.04
+    outputs:
+      branches: ${{ steps.branches.outputs.list }}
+
+    steps:
+      # THE CHECKS BELOW COMPARE EVERY BRANCH WITH THE TAG, SO THEY NEED THE WHOLE HISTORY
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag and the version branches
+        id: branches
+        shell: bash
+        env:
+          MASTER: ${{ github.event.repository.default_branch }}
+          HAS_CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN != '' }}
+          HAS_MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN != '' }}
+          HAS_CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION != '' }}
+          HAS_CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER != '' }}
+        run: |
+          value() { git show "$1:gradle.properties" | tr -d '\r' | sed -n "s/^$2[[:space:]]*[=:][[:space:]]*//p"; }
+          commit=$(git rev-parse 'HEAD^{commit}')
+          version=$(value "$commit" modversion)
+          type=$(value "$commit" versiontype)
+          tag="$(value "$commit" mcversion)-$version"
+          # A TAG PUSHED WITHOUT ITS BUMP WOULD PUBLISH THE PREVIOUS VERSION AGAIN
+          if [ "$GITHUB_REF_NAME" != "$tag" ]; then echo "::error::Tag $GITHUB_REF_NAME is not $tag"; exit 1; fi
+          if ! git merge-base --is-ancestor "$commit" "refs/remotes/origin/$MASTER"; then
+            echo "::error::The tagged commit is not on $MASTER, a single branch releases through Release a branch"; exit 1
+          fi
+          failed=0
+          # A STORE WITHOUT ITS SECRET WOULD FAIL AFTER THE GITHUB RELEASES ARE OUT
+          for secret in CURSEFORGE_TOKEN MODRINTH_TOKEN CURSEFORGE_SESSION CURSEFORGE_AUTHORS_USER; do
+            has="HAS_$secret"
+            if [ "${!has}" != true ]; then echo "::error::Secret $secret is missing"; failed=1; fi
+          done
+          list=$(jq -cn --arg branch "$MASTER" --arg commit "$commit" '[{branch: $branch, commit: $commit}]')
+          tags="$tag"
+          for branch in $(value "$commit" releasebranches | tr ',' ' '); do
+            if ! head=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}"); then
+              echo "::error::Branch $branch does not exist"; failed=1; continue
+            fi
+            if ! git merge-base --is-ancestor "$commit" "$head"; then
+              echo "::error::Branch $branch has not merged the commit of $GITHUB_REF_NAME"; failed=1; continue
+            fi
+            found="$(value "$head" modversion) $(value "$head" versiontype)"
+            if [ "$found" != "$version $type" ]; then
+              echo "::error::Branch $branch is on version $found instead of $version $type"; failed=1; continue
+            fi
+            # THE TAG EACH BRANCH GETS FROM ITS OWN RELEASE. A TAKEN ONE WOULD END UP ON FILES OF ANOTHER COMMIT
+            leg="$(value "$head" mcversion)-$version"
+            if grep -qxF -- "$leg" <<< "$tags"; then
+              echo "::error::Branch $branch would release $leg a second time"; failed=1; continue
+            fi
+            if git rev-parse --verify --quiet "refs/tags/$leg" > /dev/null; then
+              echo "::error::Tag $leg of branch $branch already exists"; failed=1; continue
+            fi
+            tags+=$'\n'"$leg"
+            list=$(jq -c --arg branch "$branch" --arg commit "$head" '. + [{branch: $branch, commit: $commit}]' <<< "$list")
+          done
+          if [ "$failed" != 0 ]; then exit 1; fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  # THE COMMITS WERE FIXED BY THE PLAN, A PUSH THAT LANDS MEANWHILE STAYS OUT OF THIS RELEASE.
+  # EVERY BRANCH BUILDS BEFORE THE FIRST ONE IS PUBLISHED
+  build:
+    needs: plan
+    name: Build ${{ matrix.branch }}
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.branches) }}
+    uses: ./.github/workflows/build-test.yml
+    with:
+      commit: ${{ matrix.commit }}
+
+  release:
+    needs: [plan, build]
+    name: Release ${{ matrix.branch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.branches) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      commit: ${{ matrix.commit }}
+    secrets:
+      CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+
+  # THE STORE PAGES TAKE THE README OF THE TAG ONCE EVERY BRANCH IS PUBLISHED
+  descriptions:
+    needs: release
+    uses: ./.github/workflows/sync-descriptions.yml
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION }}
+      CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER }}
