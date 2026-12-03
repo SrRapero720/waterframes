@@ -1,19 +1,26 @@
 # 📦 RELEASE 3.0.0.2 (ALPHA)
 - ⚙️ `WaterFrames.isValidUrl` is now `isLink` and never checks the disk
 - ✨ WaterFrames 3 is now available for Minecraft 1.20.1 on Forge
+- ✨ Added a "3D audio" switch to the Media tab (also `spatialAudio` in the client config)
+  - Turned off, displays play plain stereo that fades with distance, like WaterFrames 2.1
+- 🛠️ With Valkyrien Skies or Sable installed, or the sound engine integration off, displays keep their stereo instead of playing in mono
+- 🛠️ The whitelist of WaterFrames is gone: the whitelist and blacklist of WATERMeDIA (`config/watermedia.toml`) decide which sites play
+  - The `/waterframes whitelist` commands and the whitelist settings left with it
+- 🛠️ Displays and the link box tell why WATERMeDIA blocked a media
+- 🛠️ The upload panel tells when the file server is off or unreachable and how to reach one
 - 🛠️ Displays out of sight and hearing range stop playing on your side and catch up when you come back, so many of them in one place no longer overload the game
-- 🛠️ The whitelist takes IP addresses, `localhost` and machine names, however their letters are capitalised
 - 🛠️ Players can only set web and streaming links (`http`, `https`, `rtmp`, `rtsp`) and WATERMeDIA uploads; local files and any other kind of link are for admins
   - The server no longer looks file paths up on its own disk
 - 🛠️ Fabric Loader 0.19 or newer is enough now
 - 🛠️ Now requires WATERMeDIA 3.0.2 or newer
-- 🐛 Links written in upper case dodged the blacklist mode
+  - It fixes long videos freezing on their first frame while the audio kept playing
 - 🐛 Creative players without operator rights could place a display that carried any saved link
 - 🐛 Typing a link by hand asked its site once per keystroke
 - 🐛 A failed upload showed its reason cut off inside the path box
 - 🐛 Rotated pictures vanished while part of them was still on screen
 - 🐛 Displays stayed black after their link expired, and reload could not bring them back
 - 🐛 Displays given a plain file path never played
+- 🐛 `/waterframes edit`, `audit` and `give` did not work from the chat on Fabric
 
 # 📦 RELEASE 3.0.0.1 (ALPHA)
 - ⚙️ Every display kind now shares one block and one block entity class; its differences live in a single capabilities table
