@@ -1,3 +1,4 @@
+<!-- CODE-MAP V2 -->
 # CODE-MAP: WaterFrames
 
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
@@ -7,6 +8,18 @@ NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + 
 WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are
 exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
+
+## NOTEPAD
+
+Quick session notes, pending tasks and reminders (owner and agents).
+
+- (empty)
+
+## SCRAPPED IDEAS
+
+- Public `PlayerAPI.checkSite(URI)` for servers (2026-11-22): rejected by the owner, the server's WaterMedia site lists
+  will reach clients through the waterconfig sync and clients keep judging links. `MediaPlayer.checkSite` stays
+  package-private.
 
 ## 0. Project declarations
 
@@ -221,7 +234,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `usableRemote` true, `usableRemoteBinding` true. The one-argument overloads (`maxVol(int)`, `maxWidth(float)`, ...) clamp a value and
   refuse NaN, infinities and negatives.
 - Client keys: `overrideConfig.enable`, `overrideConfig.keepRendering`, `overrideConfig.shaderMode` (`shaderMode()`,
-  `shaderMode(boolean)` marks the client spec dirty), `soundEngineIntegration` true (`soundIntegration()`).
+  `shaderMode(boolean)` marks the client spec dirty), `soundEngineIntegration` true (`soundIntegration()`),
+  `spatialAudio` true (`spatialAudio()`, `spatialAudio(boolean)` marks the client spec dirty, Media tab switch; 3D audio
+  needs the integration, without it the audio is always plain).
 - Sync: `sync(ServerPlayer)` on join (loader hook) sends `ConfigSyncPacket` (`values()` flattens the spec to
   `id -> text`, booleans and numbers only). The client `remote(values)` sets
   the local values aside once and `apply`s through `set0` (spec limits re-validated); skipped with an integrated server
@@ -241,14 +256,15 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   names the reason (`waterframes.status.blocked.whitelist|blacklist|mature`) for the status badge and the URL field.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "8"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
+- `VERSION = "9"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
   `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
   handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
 - Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
   then `applyClient`; serverbound runs `allowed` (`WaterFramesConfig.canControl`, one WARN per server life) then `apply`, `setChanged` and a chunk broadcast.
   `onData` (client → server) runs `allowed` then `applyServer`. `onMediaSync` (server → client) feeds `tile.sync`.
   `onMediaReport` (client → server) requires the sender to track the chunk. `onOpenScreen` opens the GUI client side.
-  `onConfigSync` (server → client) feeds `WaterFramesConfig.remote`. ⚠ `tile(pos, player)` never loads a chunk
+  `onConfigSync` (server → client) feeds `WaterFramesConfig.remote`. `onReloadAll` (server → client) runs
+  `DisplayList.reloadAll()`. ⚠ `tile(pos, player)` never loads a chunk
   (`level.isLoaded` first): a forged position cannot make the server generate terrain.
 - Senders (over `Platform.toPlayer|toChunk|toServer`): `openScreen(player, pos, remote)`, `sendChunk(level, pos, payload)`,
   `sendServer(payload)`,
@@ -260,16 +276,20 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `VolumePacket`, `VolumeRangePacket` (min clamped to 0..max).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
-  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`.
+  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`,
+  `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`).
 
 ### `WaterFramesCommand`
-- `/waterframes` needs `hasPermissions` (non-players, op 3 or owner name). `edit <pos> url|position|size|rotation|
+- One server tree, no client commands. The root is open to everyone, while `edit`, `audit` and `give` each need
+  `hasPermissions` (non-players, op 3 or owner name), `reload_all` needs a player and sends him a `ReloadAllPacket`
+  plus a chat line. ⚠ Never register a client command under `/waterframes`: Fabric runs a client root it knows and
+  answers "Incorrect argument" instead of forwarding the server branches (NeoForge forwards them).
+  `edit <pos> url|position|size|rotation|
   alpha|brightness|renderDistance|projectionDistance|volumeDistance|volume|pause|time` (every value clamped by the
   config like a screen edit; `size <w>` alone keeps the height; `url` replaces the playlist and restarts the clock),
   `audit author|in_range <chunks>`, `give [targets]`. Position axes are plain words
   suggested from the enums and parsed case-insensitively (`getEnum`, `argument.enum.invalid`): no custom argument type to
-  register per loader. Client: `registerClient(dispatcher)` is generic over the source type (NeoForge
-  `CommandSourceStack`, Fabric `FabricClientCommandSource`); `reload_all` → `DisplayList.reloadAll()` and a chat line.
+  register per loader.
 
 ### `RemoteControl`, `RemoteData`, `CodecManager` (`common/item`)
 - Sneak-use on a display binds (`canBindRemote`), use opens the remote screen within `maxRcDis` in the same dimension
@@ -321,22 +341,29 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ### `Display`
 - `AbstractTexture` registered once per block position (`display_at_x_y_z`); owns the follower player created with
-  `PlayerAPI.player(mrl, sourceIndex, () -> PlayerAPI.glEngine(gameThread, mc), PlayerAPI::alEngine)` (engines built in
+  `PlayerAPI.player(mrl, sourceIndex, () -> PlayerAPI.glEngine(gameThread, mc), () -> PlayerAPI.alEngine(spatial))` (engines built in
   the suppliers, owned by the player). It never calls `start` or `seek`: time, state, loop and speed arrive as session
   snapshots and WaterMedia's follower engine mirrors them (`seekQuick` past the 1 s tolerance).
-- The engine is `PlayerAPI.alEngine(true)` (spatial, positional mono sinks) and the player gets `audioLanguage` from the
-  game language (`es_mx` → `es-MX`); WaterMedia still prefers the original track when nothing matches.
+- The engine is `PlayerAPI.alEngine(spatial)`, the audio mode fixed when the player opens (`spatial()`). The private
+  `spatialMode()` asks for 3D only with the integration and `spatialAudio` on and no Sable/VS compat in force (OpenAL
+  cannot measure those projected distances). 3D plays positional mono sinks; plain keeps every channel (stereo, or
+  surround with `AL_EXT_MCFORMATS`) on one listener-relative source, the WaterFrames 2.1 sound. `stale()` (another source
+  index or another audio mode) makes `DisplayTile.requestDisplay` drop the player, so a live toggle reopens every
+  display. The player gets `audioLanguage` from the game language (`es_mx` → `es-MX`); WaterMedia still prefers the
+  original track when nothing matches.
 - `tick()`: reports duration/live once (`MediaReportPacket`), then audio. Sound integration on (default): the player
-  stays `mute(true)` and a stereo pair is registered: the primary sink switched to `Mix.LEFT`, a second sink added with
-  `Mix.RIGHT`, one `DisplaySound` each positioned by `soundPos(side)` at that edge of the picture (mirrored for
+  stays `mute(true)`. In 3D a stereo pair is registered: the primary sink switched to `Mix.LEFT`, a second sink added
+  with `Mix.RIGHT`, one `DisplaySound` each positioned by `soundPos(side)` at that edge of the picture (mirrored for
   projectors, centred for vertical frames; mono media plays the same signal on both). A refused side drops the pair and
-  retries every 20 ticks; without sinks the single source plays centred. Needs MASTER and RECORDS above zero.
-  Integration off: direct `mute`/`volume` with `rangedVol` on the primary only (muted players get no gain updates).
+  retries every 20 ticks; a refused sink leaves the primary centred. A plain engine has no sinks: one head-locked
+  `DisplaySound` plays every channel. Needs MASTER and RECORDS above zero.
+  Integration off: plain engine, direct `mute`/`volume` with `rangedVol` (falloff + optional `masterVolume`), muted
+  players get no gain updates.
 - `reaches(tile, open)` (static): whether the camera (the player before the first frame) stands within
   `max(renderDistance, maxVolumeDistance) + projectionDistance + the larger side of the picture (its speakers sit at the
   edges) + REACH_SLACK (2)`, plus `REACH_MARGIN` (8) while a player is open so pacing along the edge reopens nothing.
   `DisplayTile.requestDisplay` is its only caller.
-- Queries: `player()`, `sourceIndex()`, `tile()`, `width()/height()`, `texture()` (0 and negatives → -1),
+- Queries: `player()`, `spatial()`, `stale()`, `tile()`, `width()/height()`, `texture()` (0 and negatives → -1),
   `textureId()`, `time()`, `duration()`, `canTick()`, `canRender()`, status predicates, `status()`, `isReleased()`.
   `release()` is idempotent and catches a dying backend. Gain helpers `rangedVol`, `soundVol(ranged)`, `falloffVol`
   (full until min, linear to zero at max + 1, must match `DisplaySound.refresh`).
@@ -361,11 +388,13 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   plays through the vanilla pipeline, then swaps the pooled channel for a `SourceWrapper` over WaterMedia's AL source,
   removes the handle from `channelAccess.channels` and completes an empty stream handed out by the stream loader hooks
   (`getStream` NeoForge, `getAudioStream` Fabric), so the engine walks its streaming path where audio mods hook it
-  (NeoForge fires `PlayStreamingSourceEvent` there). `refresh()` per tick: emulated mode (no `AL_SOFT_source_spatialize`, Sable or VS compat) keeps the source
-  head-locked with `soundVol(true)`; otherwise world position at the block plus `audioOffset`, `soundVol(false)` and
-  `linearRange(min, max + 1)`; pitch = player speed. `drop()` stops the sound for both sides.
-- `SourceWrapper extends Channel`: `linearRange` (absolute position, `AL_LINEAR_DISTANCE_CLAMPED`, spatialize on),
-  `headLocked` (relative, no attenuation); `stop()` means "drop", every ownership call is a no-op so Minecraft never
+  (NeoForge fires `PlayStreamingSourceEvent` there). `relative` = `!display.spatial()`, set once. `refresh()` per tick:
+  a relative sound stays head-locked at 0,0,0 with `soundVol(true)` (the display's falloff); a 3D one sits at
+  `soundPos(side)`, `soundVol(false)` and `linearRange(min, max + 1)`; pitch = player speed. `drop()` stops the sound
+  for both sides.
+- `SourceWrapper extends Channel`: `linearRange` (absolute position, `AL_LINEAR_DISTANCE_CLAMPED`, mono sinks only),
+  `headLocked` (relative, no attenuation, keeps every channel); ⚠ `AL_SOURCE_SPATIALIZE_SOFT` stays at its AUTO default
+  on purpose: mono sinks are positioned and a plain stereo source is not; `stop()` means "drop", every ownership call is a no-op so Minecraft never
   starts, feeds or deletes the source. ⚠ Do not "simplify" this shape: `SFXEngine` is sealed and `Library.releaseChannel`
   throws on foreign channels.
 
@@ -390,11 +419,11 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - Live vars: `loop`, `paused`, `muted`, `reload_ready`, `watervision_ready`, `media_source`, `transport_ready`
   (`tile.follower() != null`), `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/
   `status_tooltip` (`SourceRow.statusIcon/describe`), `submit_enabled`/`submit_icon`, `delete_enabled`,
-  `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `pos_x`/`pos_y`, every knob as a supplier over `tile.data`.
+  `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `spatial_audio`, `pos_x`/`pos_y`, every knob as a supplier over `tile.data`.
   `@UIVar`: `time`, `duration`, `loop_tooltip`, `playback_tooltip`, `mute_tooltip`, `submit_tooltip`, `audio_pos_tooltip`.
   Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `watervision`, `max_*`, `emblem_item`, `emblem_name`.
 - Events: `toggleLoop`, `togglePlayback`, `toggleMute`, `stop`, `rewind`/`fastForward` (`tile.skip(±SKIP_MS)`), `reload`,
-  `openWatervision`, `mute(args)`, `shaderMode(args)`, `submit`, `upload`, `deleteSource`, `select(args)`,
+  `openWatervision`, `mute(args)`, `shaderMode(args)`, `spatialAudio(args)`, `submit`, `upload`, `deleteSource`, `select(args)`,
   `remove(args)`, `moveEntry(args)`, `seek(args)`, `skip(args)`, `commit` (`@UIEvent`, flushes), `openUri(id, key)`
   (`@UIEvent`, http/https behind `ConfirmLinkScreen`), element events `render/resize_x|y`.
 - Resolved in `build()`: `display/tabs`, `display/preview` (`UIMediaPlayer`, re-wrapped to `tile.follower()` every tick),
@@ -445,7 +474,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `Text`s, `SeekBar`, a 4x2 `Grid` keypad). Loaded by nothing since `ef468aa`.
 - `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer),
   `tabs/render.ui` (size steppers with ratio buttons, sliders, anchor picker, switches), `tabs/media.ui` (thumbnail,
-  volume sliders, mute, audio position, WaterVision, disabled placeholders), `tabs/redstone.ui` (static),
+  volume sliders, mute, `media/spatial_audio` switch, audio position, WaterVision, disabled placeholders), `tabs/redstone.ui` (static),
   `dialogs/search.ui`, `dialogs/search_result.ui`, `dialogs/upload.ui`, `widgets/source_entry.ui` (`dragThumbId=grip`,
   `onRightClick=openUri(key)`), `constants/icons.ui`, `themes/waterui.ui.json` (default), `themes/minecraft.ui.json`.
 - `UI-OUTSPEC.md` records what the player pane added beyond `UI-SPEC.md` (badge overlay, `ToggleButton` iconOn
@@ -581,7 +610,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `player.sinks()` (primary first), `player.addSink(ALEngine.Mix)` (`MONO`, `LEFT`, `RIGHT`), `Sink.source()/mix(Mix)/
   spatialAudio()/release()`. Every sink queues the same buffers and plays in step; the host adopts the source id but never
   plays, queues or deletes it (`SourceWrapper` fits). Surround is folded to stereo by FFmpeg.
-- WaterFrames uses two sinks per display (left and right picture edges). ↪ A Speaker block is one more
+- WaterFrames uses two sinks per display in 3D (left and right picture edges), none with plain audio. ↪ A Speaker block is one more
   `addSink(mix)` registered as its own `DisplaySound` at the speaker's position and `sink.release()` when it goes.
 - Audio tracks: `player.audioTracks()`, `audioTrack()`, `audioTrack(AudioTrack)` (hot switch, viewer-local) and
   `audioLanguage(bcp47)`; priority is explicit pick > language preference > original/default > first. The Media tab's
@@ -609,7 +638,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   class only when an instruction that needs it runs.
 - Client types may appear only in method bodies that never run on a server: the client branches of
   `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openScreen`, `WaterFrames.deltaFrames`,
-  `WaterFramesCommand.watermedia$reloadAll`. There they are only called, read or method-referenced on the exact type
+  `DisplayNetwork.onReloadAll`. There they are only called, read or method-referenced on the exact type
   they are declared with.
 - ⚠ Never hand a client object over as a different class type, such as `Screen s = new DisplayScreen(..)` or an
   `IntegratedServer` passed as `MinecraftServer`. The verifier loads both classes to prove the assignment when the class
@@ -624,7 +653,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - ⚠ Check: the dev jars carry the client classes on both loaders (the NeoForge artifact holds `Minecraft.class`, Loom
   runs the merged jar), so a server that boots in dev proves nothing alone. Boot both `runServer` tasks with
   `JAVA_TOOL_OPTIONS=-Xlog:class+load=info:file=<log>` (scratch init script) and grep
-  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05 run found nothing except vanilla's
+  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05 and 2026-11-29 runs found nothing except vanilla's
   own `LanServerPinger` on NeoForge.
 
 ### NeoForge (`me.srrapero720.waterframes.neoforge`, `me.srrapero720.waterui.neoforge`)
@@ -637,7 +666,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
   `PlayerLoggedInEvent` → `WaterFramesConfig.sync`.
 - `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
   listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
-  `WaterFramesClient.renderers`, client commands, client `LevelEvent.Unload` → `DisplayList.release`,
+  `WaterFramesClient.renderers`, client `LevelEvent.Unload` → `DisplayList.release`,
   `ClientPauseChangeEvent.Post` → `DisplayList.paused`, `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore`.
 - `WaterUINeoForge` (`@Mod(value = waterui, dist = CLIENT)`): `enqueueWork(WaterUI::bootstrap)` and the `UILoader`.
 
@@ -649,7 +678,7 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 - `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
   → `WaterFramesConfig.sync`.
 - `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
-  through `BlockEntityRenderers::register`, client commands, pause watch on `START_CLIENT_TICK`,
+  through `BlockEntityRenderers::register`, pause watch on `START_CLIENT_TICK`,
   `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` on disconnect).
 - `WaterUIFabric` (`client`, listed first): `WaterUI.bootstrap()` and a `UILoader` subclass implementing
   `IdentifiableResourceReloadListener` (`waterui:documents`) for `ResourceManagerHelper`.
