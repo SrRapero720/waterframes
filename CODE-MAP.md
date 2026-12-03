@@ -81,8 +81,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   - Releases: bump on master (`modversion`, `versiontype`, `CHANGELOG.md`), merge it into every branch of
     `releasebranches` (`gradle.properties`), push the branches, then create the tag `<mcversion>-<modversion>` on master's
     bump commit and push it on its own (`git tag -m "<tag>" <tag>`, `git push origin <tag>`). The five workflows are
-    identical on every branch and come from the MDK template, plus the Discord announcement of Chloride (the template
-    lacks it).
+    identical on every branch and come from the MDK template, Discord announcement included.
     - ⚠ The owner's git signs tags (`tag.gpgsign=true`, ssh), so a tag needs a message: a bare `git tag <name>` stops
       with "no tag message?". The plan step handles annotated tags.
     - `release.yml` (runs on the tag): `plan` checks that the tag equals the version of its commit, that the commit is on
@@ -359,8 +358,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `announceDiscord` (publishing group, root project) posts the release announcement, see "Releases" in §0.
   `removeSemicolonSpace` walks `*/src/**/*.java`.
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
-  the stub excludes in place of the `LICENSE.md` line, the display name, the `requires`/`optional` relations and the
-  Discord announcement (taken from Chloride without its JitPack section).
+  the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
 - `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
   `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,
