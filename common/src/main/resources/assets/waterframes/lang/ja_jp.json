@@ -76,6 +76,7 @@
     "waterframes.gui.url.tooltip.no_permission": "ここにメディアを保存する権限がありません",
     "waterframes.gui.url.tooltip.invalid_url": "警告: 無効なURLです",
     "waterframes.gui.url.tooltip.local_path": "ローカルファイルやこの種類のリンクを使用できるのは管理者のみです",
+    "waterframes.gui.source.full": "プレイリストがいっぱいです",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "テクスチャ設定",

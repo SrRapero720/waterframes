@@ -43,12 +43,13 @@ public record Icon(ResourceLocation atlas, int u, int v, int width, int height, 
         RenderSystem.setShaderTexture(0, atlas);
 
         Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.addVertex(matrix, x, y + height, 0).setUv(u1, v2);
-        buffer.addVertex(matrix, x + width, y + height, 0).setUv(u2, v2);
-        buffer.addVertex(matrix, x + width, y, 0).setUv(u2, v1);
-        buffer.addVertex(matrix, x, y, 0).setUv(u1, v1);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.vertex(matrix, x, y + height, 0).uv(u1, v2).endVertex();
+        buffer.vertex(matrix, x + width, y + height, 0).uv(u2, v2).endVertex();
+        buffer.vertex(matrix, x + width, y, 0).uv(u2, v1).endVertex();
+        buffer.vertex(matrix, x, y, 0).uv(u1, v1).endVertex();
+        BufferUploader.drawWithShader(buffer.end());
 
         RenderSystem.disableBlend();
     }

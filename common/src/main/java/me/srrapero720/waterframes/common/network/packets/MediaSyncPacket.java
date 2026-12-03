@@ -1,11 +1,8 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
+import me.srrapero720.waterframes.common.network.Payload;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import org.watermedia.api.player.MediaPlayer.PlayerState;
 
 import java.nio.ByteBuffer;
@@ -14,15 +11,20 @@ import java.nio.ByteBuffer;
  * Snapshot of a display's session clock, straight from WaterMedia and never read by the mod. It
  * travels one way: the server broadcasts where playback stands and every viewer follows it.
  */
-public record MediaSyncPacket(BlockPos pos, byte[] payload) implements CustomPacketPayload {
-    public static final Type<MediaSyncPacket> TYPE = DisplayNetwork.type("media_sync");
-    public static final StreamCodec<ByteBuf, MediaSyncPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, MediaSyncPacket::pos,
-            ByteBufCodecs.byteArray(PlayerState.BYTES), MediaSyncPacket::payload,
-            MediaSyncPacket::new);
-
+public record MediaSyncPacket(BlockPos pos, byte[] payload) implements Payload {
     public MediaSyncPacket(BlockPos pos, PlayerState state) {
         this(pos, bytes(state));
+    }
+
+    /** Reads the packet off the wire. */
+    public MediaSyncPacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos(), buffer.readByteArray(PlayerState.BYTES));
+    }
+
+    @Override
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
+        buffer.writeByteArray(this.payload);
     }
 
     private static byte[] bytes(PlayerState state) {
@@ -30,10 +32,5 @@ public record MediaSyncPacket(BlockPos pos, byte[] payload) implements CustomPac
         byte[] payload = new byte[buffer.remaining()];
         buffer.get(payload);
         return payload;
-    }
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
     }
 }

@@ -1,27 +1,28 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
 import me.srrapero720.waterframes.common.block.data.DisplayData;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.DataPacket;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 public record DataSyncPacket(BlockPos pos, CompoundTag nbt) implements DataPacket {
-    public static final Type<DataSyncPacket> TYPE = DisplayNetwork.type("data_sync");
-    public static final StreamCodec<ByteBuf, DataSyncPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, DataSyncPacket::pos,
-            ByteBufCodecs.COMPOUND_TAG, DataSyncPacket::nbt,
-            DataSyncPacket::new);
+    // A BUFFER MAY CARRY NO TAG AT ALL; THE PACKET IS REFUSED RIGHT HERE INSTEAD OF FAILING DEEP INSIDE ITS HANDLER
+    public DataSyncPacket {
+        if (nbt == null) throw new IllegalArgumentException("The packet carries no tag");
+    }
+
+    /** Reads the packet off the wire. */
+    public DataSyncPacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos(), buffer.readNbt());
+    }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
+        buffer.writeNbt(this.nbt);
     }
 
     @Override

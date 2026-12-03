@@ -1,5 +1,6 @@
 package me.srrapero720.waterui.widget;
 
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.DoubleConsumer;
@@ -99,7 +100,7 @@ public class SeekBar extends ProgressBar {
         int width = contentWidth();
         long duration = this.max();
         if (width <= 0 || duration <= 0) return;
-        double ratio = Math.clamp((mouseX - contentX()) / width, 0d, 1d);
+        double ratio = Mth.clamp((mouseX - contentX()) / width, 0d, 1d);
         this.dragTime = Math.round(ratio * duration);
         if (onSeek != null) onSeek.accept(dragTime);
     }

@@ -6,15 +6,12 @@ import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.compat.sable.SableCompat;
 import me.srrapero720.waterframes.common.compat.valkyrienskies.VSCompat;
 import me.srrapero720.waterframes.common.item.RemoteControl;
-import me.srrapero720.waterframes.common.item.data.CodecManager;
-import me.srrapero720.waterframes.common.item.data.RemoteData;
 import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import me.srrapero720.waterframes.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Position;
 import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -52,13 +49,6 @@ public final class WaterFrames {
     // ==========================================================================
     // REGISTRY ENTRIES, IN DEPENDENCY ORDER: A LOADER MAY REGISTER EACH ONE THE MOMENT IT IS DECLARED
     // ==========================================================================
-
-    // DATA
-    public static final Supplier<DataComponentType<RemoteData>> REMOTE_DATA = register(Registries.DATA_COMPONENT_TYPE, "remote", () -> DataComponentType.<RemoteData>builder()
-            .persistent(CodecManager.REMOTE_CODEC)
-            .networkSynchronized(CodecManager.REMOTE_STREAM_CODEC)
-            .build()
-    );
 
     // BLOCKS
     public static final Supplier<DisplayBlock> FRAME = register(Registries.BLOCK, "frame", () -> DisplayBlock.of(DisplayCaps.FRAME));
@@ -141,7 +131,7 @@ public final class WaterFrames {
         return Math.sqrt(pos.distToLowCornerSqr(position.x(), position.y(), position.z()));
     }
 
-    public static float deltaFrames() { return Minecraft.getInstance().isPaused() ? 1.0F : Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false); }
+    public static float deltaFrames() { return Minecraft.getInstance().isPaused() ? 1.0F : Minecraft.getInstance().getFrameTime(); }
 
     /** The block entity type of a display kind; the tile looks its own up here when the block creates it. */
     public static BlockEntityType<DisplayTile> tileType(final DisplayCaps caps) {

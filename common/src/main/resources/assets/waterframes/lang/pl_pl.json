@@ -84,6 +84,7 @@
     "waterframes.gui.url.tooltip.no_permission": "Nie masz uprawnień do zapisywania multimediów tutaj",
     "waterframes.gui.url.tooltip.invalid_url": "Uwaga: nieprawidłowy URL",
     "waterframes.gui.url.tooltip.local_path": "Tylko administratorzy mogą używać plików lokalnych lub tego rodzaju linków",
+    "waterframes.gui.source.full": "Lista odtwarzania jest pełna",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "Ustawienia tekstury",

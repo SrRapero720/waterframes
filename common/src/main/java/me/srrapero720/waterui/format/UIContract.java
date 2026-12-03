@@ -130,9 +130,9 @@ public final class UIContract {
         try {
             if (imp.kind() == UIImport.Kind.CROSSMOD) {
                 int colon = imp.ref().indexOf(':');
-                return ResourceLocation.fromNamespaceAndPath(imp.ref().substring(0, colon), imp.ref().substring(colon + 1));
+                return new ResourceLocation(imp.ref().substring(0, colon), imp.ref().substring(colon + 1));
             }
-            return ResourceLocation.fromNamespaceAndPath(docNs, imp.ref());
+            return new ResourceLocation(docNs, imp.ref());
         } catch (RuntimeException e) {
             throw new UIFormatException(errFile, imp.line(), "invalid import reference '" + imp.ref() + "'");
         }
@@ -167,8 +167,8 @@ public final class UIContract {
         String raw = s.text();
         try {
             int colon = raw.indexOf(':');
-            if (colon >= 0) return ResourceLocation.fromNamespaceAndPath(raw.substring(0, colon), raw.substring(colon + 1));
-            return ResourceLocation.fromNamespaceAndPath(source.getNamespace(), raw);
+            if (colon >= 0) return new ResourceLocation(raw.substring(0, colon), raw.substring(colon + 1));
+            return new ResourceLocation(source.getNamespace(), raw);
         } catch (RuntimeException e) {
             throw fail("invalid document path '" + raw + "'");
         }

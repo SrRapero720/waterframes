@@ -76,6 +76,7 @@
     "waterframes.gui.url.tooltip.no_permission": "У вас нет прав на сохранение медиа здесь.",
     "waterframes.gui.url.tooltip.invalid_url": "Предупреждение: Недействительный URL-адрес.",
     "waterframes.gui.url.tooltip.local_path": "Локальные файлы и ссылки такого типа могут использовать только администраторы.",
+    "waterframes.gui.source.full": "Плейлист заполнен.",
 
     "waterframes.gui.label.url": "URL-адрес",
     "waterframes.gui.label.texture_settings": "Настройки текстуры",

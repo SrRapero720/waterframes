@@ -4,6 +4,7 @@ import me.srrapero720.waterui.core.Anchor;
 import me.srrapero720.waterui.layout.ParentLinear;
 import me.srrapero720.waterui.theme.Theme;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -63,7 +64,7 @@ public class Stepper extends ParentLinear {
 
     private double clamp(double raw) {
         int scale = stepScale();
-        return BigDecimal.valueOf(Math.clamp(raw, min, max)).setScale(scale, RoundingMode.HALF_UP).doubleValue();
+        return BigDecimal.valueOf(Mth.clamp(raw, min, max)).setScale(scale, RoundingMode.HALF_UP).doubleValue();
     }
 
     // SCALE DERIVED FROM THE STEP: 0.0625 HAS 4 DECIMALS, 1 HAS 0, MATCHING THE GRID THE USER SET

@@ -8,8 +8,8 @@ import java.time.Duration
 
 plugins {
     // THE LOADER PLUGINS LOAD ONCE HERE SO EVERY SUBPROJECT SHARES THEIR CLASSES
-    id 'net.neoforged.moddev' apply false
-    id 'net.fabricmc.fabric-loom-remap' apply false
+    id 'net.minecraftforge.gradle' apply false
+    id 'net.minecraftforge.renamer' apply false
     id 'me.modmuss50.mod-publish-plugin'
 }
 
@@ -20,7 +20,6 @@ if (!(modversion ==~ (versiontype == 'STABLE' ? /\d+(\.\d+){2}/ : /\d+(\.\d+){2}
     throw new GradleException('STABLE versions use x.y.z, ALPHA and BETA append -<type>.w')
 version = modversion
 
-def common = project(':common')
 def loaders = modloaders.tokenize(',').collect { project(":${it.trim()}") }
 // THE KEYS OF THIS gradle.properties REACH THE MOD DESCRIPTORS. KEYS OF THE USER HOME STAY OUT, THEY MAY BE SECRETS
 def declared = new Properties()
@@ -45,10 +44,6 @@ subprojects {
 
     // EVERY REPOSITORY NAMES THE GROUPS IT SERVES, SO NO DEPENDENCY OF ANOTHER ONE GETS ASKED TO IT
     repositories {
-        maven { // PARCHMENT MAPPINGS
-            url = 'https://maven.parchmentmc.org'
-            content { includeGroup 'org.parchmentmc.data' }
-        }
         maven { // WATERVISION
             url = 'https://www.cursemaven.com'
             content { includeGroup 'curse.maven' }
@@ -57,6 +52,7 @@ subprojects {
             url = 'https://jitpack.io'
             content { includeGroup 'com.github.SrRapero720' }
         }
+        mavenCentral()
     }
 
     dependencies {
@@ -65,7 +61,7 @@ subprojects {
     }
 }
 
-// EVERY LOADER COMPILES THE COMMON SOURCES INTO ITS OWN JAR, SO MIXINS FOLLOW THE MAPPINGS OF THAT LOADER
+// THE LAYOUT MATCHES THE MULTILOADER BRANCHES, WHERE EVERY LOADER COMPILES THE COMMON SOURCES INTO ITS OWN JAR
 configure(loaders) {
     apply plugin: 'me.modmuss50.mod-publish-plugin'
 
@@ -74,14 +70,13 @@ configure(loaders) {
     base.archivesName = modid
     version = "$title-mc$mcversion-v$modversion"
 
-    // THE IDE RESOLVES THE SHARED CLASSES THROUGH THIS DEPENDENCY, GRADLE COMPILES THEIR SOURCES AGAIN BELOW
-    dependencies { compileOnly project(common.path) }
-    tasks.named('compileJava', JavaCompile) { source common.sourceSets.main.allJava }
+    // A SINGLE LOADER BUILDS HERE, SO THE COMMON SOURCES ARE ONE MORE SOURCE FOLDER OF IT
+    sourceSets.main.java.srcDir rootProject.file('common/src/main/java')
+    sourceSets.main.resources.srcDir rootProject.file('common/src/main/resources')
 
     processResources {
-        from common.sourceSets.main.resources
         inputs.properties(resourceProperties)
-        filesMatching(['META-INF/neoforge.mods.toml', 'fabric.mod.json', 'pack.mcmeta']) {
+        filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
             // A BACKSLASH OF THE FILE STAYS A BACKSLASH INSTEAD OF STARTING AN ESCAPE OF THE TEMPLATE ENGINE
             expand(resourceProperties) { escapeBackslash = true }
         }

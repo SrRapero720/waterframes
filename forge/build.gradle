@@ -1,0 +1,64 @@
+plugins {
+    id 'net.minecraftforge.gradle'
+    id 'net.minecraftforge.renamer'
+}
+
+minecraft {
+    mappings channel: mappingschannel, version: mappingsversion
+    // THE MAVENIZER APPLIES THE ACCESS TRANSFORMER OF THE SHARED RESOURCES TO THE MINECRAFT DEPENDENCY
+    accessTransformer.from rootProject.file('common/src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        configureEach {
+            systemProperty 'forge.logging.console.level', 'debug'
+            // A FORCED JLINE REDRAWS THE SERVER PROMPT AFTER EVERY LOG LINE UNDER GRADLE, ONLY THE COLORS STAY
+            systemProperty 'terminal.jline', 'false'
+            systemProperty 'terminal.ansi', 'true'
+        }
+        // THE IDE LAUNCHES THESE GRADLE TASKS THROUGH THE SHARED CONFIGS OF .run/
+        register('client') { workingDir.convention rootProject.layout.projectDirectory.dir('runs/forge') }
+        register('server') {
+            workingDir.convention rootProject.layout.projectDirectory.dir('runs/forge-server')
+            args '--nogui'
+        }
+    }
+}
+
+repositories {
+    // THE FORGEGRADLE 7 MAVENIZER GENERATES THE MINECRAFT AND FORGE ARTIFACTS ON THE FLY
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:$mcversion-$forgeversion")
+
+    // NEITHER TOUCHES MINECRAFT CLASSES, SO THEY NEED NO RENAMING
+    implementation "com.github.SrRapero720:watermedia:$watermediaversion"
+    runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
+}
+
+// TODO MOVE THE SOURCES TO THE ResourceLocation FACTORIES, FORGE 47.4 MARKS THE CONSTRUCTORS THEY USE FOR REMOVAL
+tasks.named('compileJava', JavaCompile) {
+    options.compilerArgs.add('-Xlint:-removal')
+}
+
+// THE dev JAR IS BUILT IN NAMED MAPPINGS, reobfJar TURNS IT INTO THE SRG ONE THAT SHIPS
+jar {
+    archiveClassifier = 'dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+renamer.classes('reobfJar', tasks.named('jar', Jar)) {
+    map.from minecraft.dependency.toSrgFile
+    // THE RENAMER WOULD NAME IT AFTER THE dev JAR
+    output = layout.buildDirectory.file("libs/$modid-" + version + '.jar')
+    // THE SHIPPED META-INF/accesstransformer.cfg GOES FROM MOJMAP TO SRG TOO
+    accessTransformers = true
+}
+
+publishMods {
+    // THE PRODUCTION JAR IS THE ONE RENAMED TO SRG
+    file = tasks.named('reobfJar').flatMap { it.output }
+}

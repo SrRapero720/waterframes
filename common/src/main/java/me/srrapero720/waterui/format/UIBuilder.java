@@ -455,9 +455,9 @@ public final class UIBuilder {
             if (colon >= 0) {
                 String otherNs = raw.substring(0, colon);
                 if (!otherNs.equals(docNs)) LOGGER.warn(IT, "id '{}' uses a foreign namespace (document is '{}')", raw, docNs);
-                return ResourceLocation.fromNamespaceAndPath(otherNs, raw.substring(colon + 1));
+                return new ResourceLocation(otherNs, raw.substring(colon + 1));
             }
-            return ResourceLocation.fromNamespaceAndPath(docNs, raw);
+            return new ResourceLocation(docNs, raw);
         } catch (RuntimeException e) {
             throw new UIFormatException(file.toString(), -1, "invalid id '" + raw + "'");
         }

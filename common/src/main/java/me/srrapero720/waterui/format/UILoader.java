@@ -43,7 +43,7 @@ public class UILoader implements ResourceManagerReloadListener {
         int themes = 0;
         for (Map.Entry<ResourceLocation, Resource> entry: manager.listResources("ui/themes", loc -> loc.getPath().endsWith(".ui.json")).entrySet()) {
             ResourceLocation loc = entry.getKey();
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), themeStem(loc.getPath()));
+            ResourceLocation id = new ResourceLocation(loc.getNamespace(), themeStem(loc.getPath()));
             // RECORD THE FILE EXISTED SO A PARSE FAILURE SURFACES AS Theme.ERROR, NOT THE SILENT DEFAULT (§2, §14.5)
             UIThemes.attempted(id);
             try (Reader reader = entry.getValue().openAsReader()) {
@@ -59,7 +59,7 @@ public class UILoader implements ResourceManagerReloadListener {
         for (Map.Entry<ResourceLocation, Resource> entry: manager.listResources("ui", loc -> loc.getPath().endsWith(".ui") && !loc.getPath().contains("/themes/")).entrySet()) {
             ResourceLocation loc = entry.getKey();
             try {
-                ResourceLocation source = ResourceLocation.fromNamespaceAndPath(loc.getNamespace(), docKey(loc.getPath()));
+                ResourceLocation source = new ResourceLocation(loc.getNamespace(), docKey(loc.getPath()));
                 byte[] bytes;
                 try (InputStream in = entry.getValue().open()) { bytes = in.readAllBytes(); }
                 String text = new String(bytes, StandardCharsets.UTF_8);

@@ -108,7 +108,7 @@ public final class UIParser {
         String ns = colon >= 0 ? raw.substring(0, colon) : namespace;
         String stem = colon >= 0 ? raw.substring(colon + 1) : raw;
         try {
-            return ResourceLocation.fromNamespaceAndPath(ns, stem);
+            return new ResourceLocation(ns, stem);
         } catch (RuntimeException e) {
             throw new UIFormatException(file, ref.line(), "invalid theme reference '" + raw + "'");
         }

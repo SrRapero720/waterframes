@@ -1,24 +1,20 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.ControlPacket;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 
 public record LoopPacket(BlockPos pos, boolean loop) implements ControlPacket {
-    public static final Type<LoopPacket> TYPE = DisplayNetwork.type("loop");
-    public static final StreamCodec<ByteBuf, LoopPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, LoopPacket::pos,
-            ByteBufCodecs.BOOL, LoopPacket::loop,
-            LoopPacket::new);
+    /** Reads the packet off the wire. */
+    public LoopPacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos(), buffer.readBoolean());
+    }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
+        buffer.writeBoolean(this.loop);
     }
 
     @Override

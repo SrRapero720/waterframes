@@ -558,8 +558,8 @@ public class ParentList extends ParentLinear {
         public Element element(String id) {
             int colon = id.indexOf(':');
             ResourceLocation ref = colon >= 0
-                    ? ResourceLocation.fromNamespaceAndPath(id.substring(0, colon), id.substring(colon + 1))
-                    : ResourceLocation.fromNamespaceAndPath(ns, id);
+                    ? new ResourceLocation(id.substring(0, colon), id.substring(colon + 1))
+                    : new ResourceLocation(ns, id);
             return this.get(ref);
         }
 

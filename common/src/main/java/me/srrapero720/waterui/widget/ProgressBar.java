@@ -3,6 +3,7 @@ package me.srrapero720.waterui.widget;
 import me.srrapero720.waterui.core.Element;
 import me.srrapero720.waterui.theme.Face;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 
 import java.util.function.LongSupplier;
 
@@ -75,7 +76,7 @@ public class ProgressBar extends Element {
     protected void draw(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         long max = this.max();
         long value = this.current();
-        int filled = max <= 0 ? 0 : (int) Math.round(contentWidth() * Math.clamp(value / (double) max, 0d, 1d));
+        int filled = max <= 0 ? 0 : (int) Math.round(contentWidth() * Mth.clamp(value / (double) max, 0d, 1d));
         if (filled > 0) {
             theme().progress().fill().draw(graphics, contentX(), contentY(), filled, contentHeight());
         }

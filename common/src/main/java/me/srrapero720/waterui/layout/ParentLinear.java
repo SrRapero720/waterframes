@@ -5,6 +5,7 @@ import me.srrapero720.waterui.core.Element;
 import me.srrapero720.waterui.core.AbstractParent;
 import me.srrapero720.waterui.theme.ScrollTheme;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -115,8 +116,8 @@ public class ParentLinear extends AbstractParent {
 
     /** Adjusts the scroll position by the given amount, clamping to the valid range. */
     public void scrollBy(int dx, int dy) {
-        if (scrollX && maxScrollX() > 0) this.scrollOffsetX = Math.clamp(scrollOffsetX + dx, 0, maxScrollX());
-        if (scrollY && maxScrollY() > 0) this.scrollOffsetY = Math.clamp(scrollOffsetY + dy, 0, maxScrollY());
+        if (scrollX && maxScrollX() > 0) this.scrollOffsetX = Mth.clamp(scrollOffsetX + dx, 0, maxScrollX());
+        if (scrollY && maxScrollY() > 0) this.scrollOffsetY = Mth.clamp(scrollOffsetY + dy, 0, maxScrollY());
         this.arrange();
     }
 
@@ -320,8 +321,8 @@ public class ParentLinear extends AbstractParent {
         }
 
         // CLAMP SCROLL TO VALID RANGE
-        if (scrollX) this.scrollOffsetX = Math.clamp(scrollOffsetX, 0, maxScrollX());
-        if (scrollY) this.scrollOffsetY = Math.clamp(scrollOffsetY, 0, maxScrollY());
+        if (scrollX) this.scrollOffsetX = Mth.clamp(scrollOffsetX, 0, maxScrollX());
+        if (scrollY) this.scrollOffsetY = Mth.clamp(scrollOffsetY, 0, maxScrollY());
 
         // JUSTIFY OFFSET AND GAP
         int justifyOffset = justify.offset(justifyLeftover);
@@ -388,7 +389,7 @@ public class ParentLinear extends AbstractParent {
             return;
         }
 
-        // enableScissor ISN'T POSE-TRANSFORMED IN 1.21.1: PROJECT TO THE OUTER (SCALED) BOX BY HAND
+        // enableScissor ISN'T POSE-TRANSFORMED ON THIS MINECRAFT VERSION: PROJECT TO THE OUTER (SCALED) BOX BY HAND
         int right = scale() == 1f ? bounds.right() : bounds.x + Math.round(bounds.width * scale());
         int bottom = scale() == 1f ? bounds.bottom() : bounds.y + Math.round(bounds.height * scale());
         graphics.enableScissor(bounds.x, bounds.y, right, bottom);
@@ -448,12 +449,12 @@ public class ParentLinear extends AbstractParent {
         // WHEEL DRIVES VERTICAL WHEN scrollY IS ON, HORIZONTAL WHEN scrollX IS THE ONLY AXIS
         if (scrollY) {
             if (maxScrollY() == 0) return false;
-            this.scrollOffsetY = Math.clamp(scrollOffsetY - (int) (amount * 10), 0, maxScrollY());
+            this.scrollOffsetY = Mth.clamp(scrollOffsetY - (int) (amount * 10), 0, maxScrollY());
             this.arrange();
             return true;
         }
         if (maxScrollX() == 0) return false;
-        this.scrollOffsetX = Math.clamp(scrollOffsetX - (int) (amount * 10), 0, maxScrollX());
+        this.scrollOffsetX = Mth.clamp(scrollOffsetX - (int) (amount * 10), 0, maxScrollX());
         this.arrange();
         return true;
     }
@@ -511,7 +512,7 @@ public class ParentLinear extends AbstractParent {
         int maxScroll = vertical ? maxScrollY() : maxScrollX();
         int thumb = Math.max(8, (int) ((long) railLength * viewport / Math.max(1, contentLen)));
         int span = Math.max(1, railLength - thumb);
-        int next = Math.clamp(startScroll + (int) ((cursor - origin) * maxScroll / span), 0, maxScroll);
+        int next = Mth.clamp(startScroll + (int) ((cursor - origin) * maxScroll / span), 0, maxScroll);
         if (vertical) this.scrollOffsetY = next;
         else this.scrollOffsetX = next;
         this.arrange();

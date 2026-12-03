@@ -89,6 +89,7 @@
     "waterframes.gui.url.tooltip.no_permission": "You are not allowed to save media here",
     "waterframes.gui.url.tooltip.invalid_url": "Warning: Invalid URL",
     "waterframes.gui.url.tooltip.local_path": "Only admins can use local files or this kind of link",
+    "waterframes.gui.source.full": "The playlist is full",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "Texture settings",

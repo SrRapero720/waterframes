@@ -66,6 +66,7 @@
   "waterframes.gui.url.tooltip.no_permission": "你沒有權限在此儲存媒體",
   "waterframes.gui.url.tooltip.invalid_url": "警告：無效的網址",
   "waterframes.gui.url.tooltip.local_path": "只有管理員可以使用本機檔案或此類連結",
+  "waterframes.gui.source.full": "播放清單已滿",
 
   "waterframes.gui.label.url": "網址",
   "waterframes.gui.label.texture_settings": "紋理設定",

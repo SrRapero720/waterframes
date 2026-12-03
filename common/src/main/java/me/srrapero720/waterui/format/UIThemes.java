@@ -54,7 +54,7 @@ public final class UIThemes {
             if (MISSING_LOGGED.add(declared)) LOGGER.error(IT, "theme '{}' is declared but missing or broken, using Theme.ERROR", declared);
             return Theme.ERROR;
         }
-        ResourceLocation pair = ResourceLocation.fromNamespaceAndPath(docSource.getNamespace(), stem(docSource.getPath()));
+        ResourceLocation pair = new ResourceLocation(docSource.getNamespace(), stem(docSource.getPath()));
         Theme paired = THEMES.get(pair);
         if (paired != null) {
             LOGGER.debug(IT, "theme resolved: paired '{}'", pair);

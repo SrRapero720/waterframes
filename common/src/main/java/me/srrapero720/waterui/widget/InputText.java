@@ -88,8 +88,10 @@ public class InputText extends Element {
 
     public InputText text(String value) {
         this.box.setValue(value);
-        // setValue LEAVES THE CURSOR AT THE END, WHICH SCROLLS THE VIEW AND HIDES THE START
-        this.box.moveCursorToStart(false);
+        // setValue LEAVES THE CURSOR AT THE END, WHICH SCROLLS THE VIEW AND HIDES THE START. BOTH ENDS ARE SET BY HAND:
+        // moveCursorToStart KEEPS A SELECTION WHILE THE BOX THINKS SHIFT IS STILL DOWN FROM THE LAST KEY
+        this.box.setCursorPosition(0);
+        this.box.setHighlightPos(0);
         return this;
     }
 
@@ -118,7 +120,7 @@ public class InputText extends Element {
     protected void arrange() {
         this.box.setX(contentX());
         this.box.setY(this.textY());
-        this.box.setSize(contentWidth(), font().lineHeight);
+        this.box.setWidth(contentWidth());
     }
 
     @Override
@@ -130,6 +132,13 @@ public class InputText extends Element {
         }
         this.box.render(graphics, mouseX, mouseY, partial);
         graphics.disableScissor();
+    }
+
+    // THE CARET OF THIS MINECRAFT VERSION BLINKS ON THE BOX'S OWN TICK COUNT
+    @Override
+    public void tick() {
+        super.tick();
+        this.box.tick();
     }
 
     @Override

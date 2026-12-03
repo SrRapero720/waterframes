@@ -1,6 +1,5 @@
 package me.srrapero720.waterframes.common.block;
 
-import com.mojang.serialization.MapCodec;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.common.block.data.DisplayCaps;
@@ -16,7 +15,6 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -57,8 +55,6 @@ import org.joml.Vector3f;
 @MethodsReturnNonnullByDefault
 @FieldsAreNonnullByDefault
 public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
-    public static final MapCodec<DisplayBlock> CODEC = DisplayCaps.CODEC.fieldOf("caps").xmap(DisplayBlock::of, block -> block.caps);
-
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final BooleanProperty VISIBLE = BooleanProperty.create("frame");
@@ -103,11 +99,6 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
     // ==========================================================================
     // BLOCK STATE
     // ==========================================================================
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
 
     @Override
     protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
@@ -185,7 +176,8 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
     // ==========================================================================
 
     @Override
-    public ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult hit) {
+    public InteractionResult use(final BlockState state, final Level level, final BlockPos pos, final Player player, final InteractionHand hand, final BlockHitResult hit) {
+        final ItemStack stack = player.getItemInHand(hand);
         // A REMOTE BOUND TO THIS VERY DISPLAY TOGGLES ITS PLAYBACK INSTEAD OF OPENING THE SCREEN
         if (stack.getItem() instanceof RemoteControl && RemoteControl.bound(stack, level, pos)) {
             if (level.getBlockEntity(pos) instanceof final DisplayTile tile) {
@@ -200,16 +192,10 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
                                 Math.random() * 2 - 1, Math.random() * 3, Math.random() * 2 - 1);
                     }
                 }
-                return ItemInteractionResult.SUCCESS;
+                return InteractionResult.SUCCESS;
             }
-            return ItemInteractionResult.FAIL;
+            return InteractionResult.FAIL;
         }
-        this.useWithoutItem(state, level, pos, player, hit);
-        return ItemInteractionResult.SUCCESS;
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hit) {
         if (player instanceof final ServerPlayer server && WaterFramesConfig.canInteractBlock(player, this)) DisplayNetwork.openScreen(server, pos, false);
         return InteractionResult.SUCCESS;
     }
@@ -218,7 +204,7 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
     // REDSTONE
     // ==========================================================================
 
-    // LOADER HOOK (NEOFORGE IBlockExtension): REDSTONE DUST BENDS INTO THE FACING SIDE. A PLAIN METHOD ON FABRIC
+    // LOADER HOOK (FORGE IForgeBlock): REDSTONE DUST BENDS INTO THE FACING SIDE. A PLAIN METHOD WITHOUT THE LOADER
     public boolean canConnectRedstone(final BlockState state, final BlockGetter level, final BlockPos pos, final Direction direction) {
         return state.getValue(this.caps.facing()) == direction;
     }

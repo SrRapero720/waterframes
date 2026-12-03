@@ -3,10 +3,10 @@
 
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
 behavior, API, layout or rules, update the matching section (never leave it describing the old code).
-Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`), multiloader since 2026-11-04 on branch `1.21.1` (Minecraft 1.21.1,
-NeoForge 21.1.244, Fabric Loader 0.20.1 (requires `fabricloaderrange` >=0.19) + Fabric API 0.116.17, WaterMedia 3.0.4,
-WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 21 toolchain, Gradle 9.6, ModDevGradle 2.0.142, Loom 1.17.21). Symbol names are
-exact; line numbers are omitted on purpose.
+Mapped on 2026-11-01 against `3.0.0-alpha.1` (`ALPHA`) on branch `1.21.1`; this is branch `1.20.1`, the backport of
+2026-11-18 (`3.0.0-alpha.2`): Minecraft 1.20.1, Forge 47.4.28 only (the Fabric module is disabled, see §8), WaterMedia
+3.0.4, WaterConfig 1.0.0.1, WaterUI 1.0.0, Java 17 toolchain, Gradle 9.6, ForgeGradle 7 with its renamer plugin.
+Symbol names are exact; line numbers are omitted on purpose.
 Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 ## NOTEPAD
@@ -29,7 +29,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   in `build.gradle` cuts the file at the first blank line, so versions are separated by exactly one blank line.
   The changelog stays uncommitted on code changes and only lands in version bump commits together with the `modversion`
   and `versiontype` lines of `gradle.properties`.
-  ⚠ Port branches (`1.20.1`) merge this file as it is: a port is one entry here, never a changelog of its own.
+  ⚠ It is the file of `1.21.1` and arrives by merging that branch: the port is one entry written there, never edit it here.
 - **Branch model (2026-11-22): merge, never rebase.** Shared with Chloride and the MDK template.
   - `1.21.1` is the master. A version branch is its parent plus a single port commit: `1.21.1` → `1.20.1`. The
     WaterFrames 2 branches (`26.2`, `1.20.1-fabric`, `1.21.1-fabric`) stay outside the chain.
@@ -40,47 +40,58 @@ Quick session notes, pending tasks and reminders (owner and agents).
     conflict of every later merge.
   - The bump commit is made on master only. Its tag releases master and the head of every branch of `releasebranches`.
   - A replaced branch is parked with the `-old` suffix, never deleted.
-- **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.1`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
+  - 2026-12-03: the owner rewrote master's history, so this branch was rebuilt as master plus one port commit holding
+    the backport and the ForgeGradle 7 migration. Its merge history was deleted once the rebuilt branch was verified.
+- **Versioning:** `modversion=x.y.z-<type>.w` (`3.0.0-alpha.2`), `versiontype` one of `ALPHA`, `BETA`, `STABLE`.
   The root `build.gradle` refuses a `modversion` that does not match its `versiontype`.
 - **Build layout:** the scripts follow the multiloader template of the MDK (`A:\dev\java\mdk`, branch
-  `1.21.1-multiloader`): same root `build.gradle`, same key names in `gradle.properties`, same CI. Only the blocks named
-  in "Build and metadata" (§3) differ, so a change to the shared part belongs in the template first.
+  `1.21.1-multiloader`), adapted to ForgeGradle 7 the way Chloride `1.20.1` is: same root `build.gradle`, same key names
+  in `gradle.properties`, same CI. Only the blocks named in "Build and metadata" (§3) differ, so a change to the shared part belongs in the
+  template first.
 - **Special rules of this project**
-  - Multiloader without Architectury: `common` holds the whole mod against vanilla, `neoforge` and `fabric` are thin
-    loader layers (see §8). ⚠ No loader class in `common/**`: it compiles on NeoForm alone, so a leak fails right there.
-  - Two mods in one jar: `waterframes` (`me.srrapero720.waterframes`, side BOTH) and the client toolkit `waterui`
-    (`me.srrapero720.waterui`, side CLIENT). Fabric keeps one mod per jar, so there `waterframes` `provides` `waterui`.
+  - Multiloader layout without Architectury: `common` holds the whole mod and `forge` is the thin loader layer
+    (see §8). ⚠ No loader class in `common/**`. ForgeGradle 7 has no vanilla-only project, so here `common` is a source
+    folder of `forge` and a leak still compiles: the guard is branch `1.21.1`, where `common` builds on NeoForm alone.
+    ⚠ `fabric/` still holds the untouched 1.21.1 module: it is out of `modloaders`, does not compile here
+    and nothing reads its `gradle.properties` block; port it before including it again.
+  - ⚠ Java 17: the game runs on it, so nothing newer than its language and library level (`Math.clamp` is `Mth.clamp`
+    here, no pattern `switch`, no `getFirst()`); the toolchain fails the build otherwise.
+  - Two mods in one jar: `waterframes` (`me.srrapero720.waterframes`, both sides) and the client toolkit `waterui`
+    (`me.srrapero720.waterui`, wired on clients only), one `@Mod` class each.
     ⚠ INVARIANT: `grep me.srrapero720.waterframes` under every `waterui/**` (common and loader packages) stays
     empty; WaterFrames extends the toolkit from `client/ui/**` and registers its tags in `ScreenWidgets`.
   - `UI-SPEC.md` is the normative format of the `.ui` documents; the code homologates to it. Behaviour added by the
     implementation ahead of the spec is logged in `UI-OUTSPEC.md` (Spanish) until the owner folds it into the spec.
     ⚠ Never edit `UI-SPEC.md` without the owner's permission.
-  - ⚠ HARD RULE, side annotations are banned: no `@OnlyIn`/`Dist` (NeoForge dropped `@OnlyIn` in 1.21.5), no
-    `@Environment`/`EnvType` (Fabric), no `FMLEnvironment.dist` / `FabricLoader.getEnvironmentType()` side checks and no
-    `@EventBusSubscriber`. `Dist` appears only in `@Mod(dist = Dist.CLIENT)`, which declares a NeoForge client entry
-    (the twin of Fabric's `client` entrypoint), never a stripping marker. The side guard is the loader client entries
-    plus the class loading rules of §8 "Side safety"; listeners are added by code in the loader entries.
+  - ⚠ HARD RULE, side annotations are banned: no `@OnlyIn`, no `@Environment`/`EnvType`, no `@EventBusSubscriber` and
+    no side check in common code. Forge has no client-only `@Mod` entry on this version, so `FMLEnvironment.dist` is
+    read exactly twice, in the constructors of `WaterFramesForge` and `WaterUIForge`, to reach (or skip) the client
+    wiring; nowhere else. The side guard is that check plus the class loading rules of §8 "Side safety"; listeners are
+    added by code in the loader entries.
   - ⚠ Loader hooks: a loader extension method that common code needs is declared in the common class as a plain method
-    WITHOUT `@Override`. Each loader compiles the common sources against its own classpath, so it binds there and stays
-    inert on the other loader. Current hooks: `DisplayBlock.canConnectRedstone`, `RemoteControl.canDisableShield`,
-    `DisplayRenderer.getRenderBoundingBox` (NeoForge), `DisplaySound.getStream` (NeoForge) / `getAudioStream` (Fabric
-    `FabricSoundInstance`). A port must re-check every one: a renamed hook stops binding without a compile error.
-  - Saved worlds matter: the five block entity types (`waterframes:frame|projector|tv|big_tv|tv_box`) and the
-    `DisplayData` NBT keys are compatibility surfaces even though the code is ALPHA.
+    WITHOUT `@Override`. The loader compiles the common sources against its own classpath, so it binds there and stays
+    a plain method on vanilla. Current hooks (Forge): `DisplayBlock.canConnectRedstone` (`IForgeBlock`),
+    `RemoteControl.canDisableShield` (`IForgeItem`), `DisplayTile.getRenderBoundingBox` (`IForgeBlockEntity`),
+    `DisplaySound.getStream` (Forge's patch of `SoundInstance`); `DisplaySound.getAudioStream` is the Fabric twin, inert
+    here. A port must re-check every one: a renamed hook stops binding without a compile error.
+  - Saved worlds matter: the five block entity types (`waterframes:frame|projector|tv|big_tv|tv_box`), the
+    `DisplayData` NBT keys and the remote's stack tag (`dimension` + `position` int array, the 2.x format of this
+    Minecraft version) are compatibility surfaces even though the code is ALPHA. 2.x worlds of 1.20.1 load as they are.
   - WaterMedia and its binaries come from JitPack (`com.github.SrRapero720:watermedia`, `:watermedia-binaries`) and
     3.0.2 is the oldest version accepted (`watermediarange`). Its sources live at `A:\dev\java\watermedia` with their own `CODE-MAP.md` (read §7 and §8 for the player and engine APIs).
   - The server never decodes media: a `ServerMediaPlayer` clock per display is the time authority and the clients follow
     its snapshots (`MediaSyncPacket`). Every client originated packet is gated server-side by `WaterFramesConfig.canControl`.
-  - Run `gradle compileJava` after code changes (all three modules), `gradle removeSemicolonSpace` before finishing,
-    `gradle build` only before a commit or release. Runs: `gradle :neoforge:runClient` (`runs/neoforge`),
-    `:neoforge:runServer` (`runs/neoforge-server`), `:fabric:runClient` (`runs/fabric`), `:fabric:runServer`
-    (`runs/fabric-server`). The root `run/` still holds the test worlds of the single-loader days and no run opens it.
-    Jars land in `neoforge/build/libs` and `fabric/build/libs` (the remapped one), named
-    `waterframes-<LOADER>-mc<mc>-v<modversion>.jar` with the loader uppercase like every previous release.
+  - Run `gradle compileJava` after code changes, `gradle removeSemicolonSpace` before finishing,
+    `gradle build` only before a commit or release. Runs: `gradle :forge:runClient` (dir `runs/forge`) and
+    `:forge:runServer` (`runs/forge-server`, needs an `eula.txt`). ⚠ The root `run/` holds worlds of newer Minecraft
+    versions, never point this branch at it. The jar that ships is `forge/build/libs/waterframes-FORGE-mc<mc>-
+    v<modversion>.jar` (reobfuscated to SRG; the plain one stays in `forge/build/devlibs`), loader uppercase like every
+    previous release.
   - Releases: bump on master (`modversion`, `versiontype`, `CHANGELOG.md`), merge it into every branch of
-    `releasebranches` (`gradle.properties`), push the branches, then create the tag `<mcversion>-<modversion>` on master's
-    bump commit and push it on its own (`git tag -m "<tag>" <tag>`, `git push origin <tag>`). The five workflows are
-    identical on every branch and come from the MDK template, Discord announcement included.
+    `releasebranches` (`gradle.properties` of master, it lists this branch), push the branches, then create the tag
+    `<mcversion>-<modversion>` on master's bump commit and push it on its own (`git tag -m "<tag>" <tag>`,
+    `git push origin <tag>`). This branch never gets a tag by hand and its `releasebranches` stays empty. The five
+    workflows are identical on every branch and come from the MDK template, Discord announcement included.
     - ⚠ The owner's git signs tags (`tag.gpgsign=true`, ssh), so a tag needs a message: a bare `git tag <name>` stops
       with "no tag message?". The plan step handles annotated tags.
     - `release.yml` (runs on the tag): `plan` checks that the tag equals the version of its commit, that the commit is on
@@ -110,12 +121,13 @@ Quick session notes, pending tasks and reminders (owner and agents).
       and the changelog. It lists the GitHub releases ending in `-<modversion>` and fails unless there are
       `releasebranches` + 1 of them, each with its `curseforge.json`. Messages split at 2000 characters, never between
       an entry and its sub-entries, and only the first one pings.
-    - The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env vars) still
-      runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the tokens into `.run/` (tracked).
+    - ⚠ ForgeGradle runs its mavenizer while the project is configured, whatever the task: a runner without a Gradle
+      cache rebuilds the Minecraft artifacts in the build job and again in each publish job, `-Pprebuilt` included.
+    - The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env vars) must
+      run `:forge:publishMods` on this branch. ⚠ Never move the tokens into `.run/` (tracked).
     - Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
-  - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`NeoForge Client|Server`, `Fabric Client|Server`,
-    each calling the matching task above, debuggable as is). ⚠ ModDevGradle IDE runs stay off (`disableIdeRun()`) and
-    Loom writes none for a subproject: generated `Application` runs would duplicate them and go stale on layout changes.
+  - IDE runs are the shared IntelliJ Gradle task configs in `.run/` (`Forge Client|Server`, each calling the matching
+    task above, debuggable as is). `Fabric Client|Server` belong to the disabled module.
 
 ## 1. Repository layout
 
@@ -126,11 +138,11 @@ Quick session notes, pending tasks and reminders (owner and agents).
 | `common/src/main/java/dev/ryanhcode/sable`, `org/valkyrienskies` | Compile-only stubs of third party APIs, excluded from every jar |
 | `common/src/main/resources/assets/waterframes/` | `ui/**` (`.ui` documents, themes, icon table), `textures/screen_atlas.png`, blockstates, models, lang, sounds |
 | `common/src/main/resources/assets/waterui/lang` | Toolkit strings (`waterui.gui.*`) |
-| `common/src/main/resources/META-INF/accesstransformer.cfg` | Access transformer of common and NeoForge (left out of the Fabric jar) |
-| `common/src/main/resources/data/waterframes/` | Recipes, loot tables; `data/minecraft/tags` mineable tags |
-| `neoforge/src/main/` | `waterframes/neoforge/` (`NeoForgePlatform`, `WaterFramesNeoForge`, `WaterFramesNeoForgeClient`), `waterui/neoforge/WaterUINeoForge`, `META-INF/neoforge.mods.toml`, `META-INF/services` |
-| `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
-| `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
+| `common/src/main/resources/META-INF/accesstransformer.cfg` | Access transformer, written in Mojang names (`reobfJar` ships it in SRG names) |
+| `common/src/main/resources/data/waterframes/` | `recipes`, `loot_tables` (the plural folder names of this version); `data/minecraft/tags/blocks` mineable tags |
+| `forge/src/main/` | `waterframes/forge/` (`ForgePlatform`, `WaterFramesForge`, `WaterFramesForgeClient`), `waterui/forge/WaterUIForge`, `META-INF/mods.toml`, `META-INF/services` |
+| `fabric/` | The 1.21.1 Fabric module, disabled: not in `settings.gradle`, does not compile on this branch |
+| `.run/` | Shared IntelliJ run configs (Gradle tasks) |
 | `.github/` | `actions/setup-build` (JDKs and Gradle from `gradle.properties`), `workflows/build-test.yml`, `release.yml`, `publish.yml`, `release-branch.yml`, `sync-descriptions.yml` |
 | Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
 
@@ -145,7 +157,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - Public API: flag getters, `growSize()`, `facing()`, `permission()` (frame/projector/tv nodes), `projectionDefault()`
   (`FRAME_THICKNESS`, `WaterFramesConfig.maxProjDis(8f)`, 0), `box(tile, direction, attachedFace)` (render box),
   `shape(state)` (hitbox), `invertedFace(tile)` and `growMax(tile, facing, inverted)` (TV hung on its back), static
-  `basicBox(tile)` (frame and projector picture from `DisplayData.min/max` and the facing), `CODEC` (lowercase names).
+  `basicBox(tile)` (frame and projector picture from `DisplayData.min/max` and the facing).
 - Every switch over the enum is exhaustive: a new kind fails to compile until every switch is filled.
 - ⚠ `TV_BOX.shape` is a full cube while its `box` is a window on the front face. ⚠ `AlignedBox.scale(1.01f)` on the TV
   hitbox scales around the block origin.
@@ -159,14 +171,15 @@ Quick session notes, pending tasks and reminders (owner and agents).
   registers the real default state.
 - State: `ATTACHED_FACE` (clicked face) on every kind, `VISIBLE` (property name `frame`) only when `hideModel`,
   `POWERED`, `WATERLOGGED`, `LIGHT` (`BlockStateProperties.LEVEL`, the emitted light, `Properties.lightLevel` reads it),
-  plus the caps facing. ⚠ Light is block state on purpose: Fabric has no positional light hook.
+  plus the caps facing. ⚠ Light is block state on purpose: it needs no loader hook.
 - Placement: frames take the clicked face; the rest take the horizontal direction (reversed while sneaking) and TV kinds
   reverse it again (`flipPlacement`). ⚠ `rotate`/`mirror` change only the facing, `ATTACHED_FACE` stays as placed.
 - Rendering and collision: `getRenderShape` is INVISIBLE when `hideModel && !VISIBLE`; `solid` drives full-block
   collision, shade brightness 0.2 and piston NORMAL (non-solid kinds get `pushReaction(DESTROY)` in their properties).
-- Interaction: a `RemoteControl` bound to this block toggles playback on the server after `canControl`, and sparkles on
-  the client; anything else opens the screen through `DisplayNetwork.openScreen` after `canInteractBlock`.
-- Redstone: `canConnectRedstone` on the facing side (NeoForge loader hook, dust ignores it on Fabric); `neighborChanged`
+- Interaction (`use`, the one entry of this version): a `RemoteControl` bound to this block toggles playback on the
+  server after `canControl`, and sparkles on the client; anything else opens the screen through
+  `DisplayNetwork.openScreen` after `canInteractBlock`.
+- Redstone: `canConnectRedstone` on the facing side (Forge loader hook); `neighborChanged`
   stores `POWERED` and, server side, pauses on the rising edge (`data.redstonePaused = true`) and resumes on the falling
   edge only when that flag is set or master mode is on. Comparator output comes from `tile.getAnalogOutput()`.
 - `newBlockEntity` uses `WaterFrames.tileType(caps)`; the ticker calls `DisplayTile.tick()` on both sides.
@@ -187,7 +200,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - Client: `requestDisplay()` rebuilds `mrl` when the url changes (compared against the public `mrlUrl`, the text it was
   asked with: a plain path resolves into another URI) and drops the player when the url or the source index changes; it
   creates `Display` once `mrl.status().loaded()` and replays `pendingSync` into it. `sync(byte[])` stores the snapshot and
-  forwards it to `follower()`; `loadAdditional` clears `pendingSync` when the media key changed (the server sends the
+  forwards it to `follower()`; `load` clears `pendingSync` when the media key changed (the server sends the
   data before the new clock speaks). `openScreen(remote)` is client-only with no server caller.
   - Reach gate: without `watched` (set by `DisplayScreen` while it is up) and outside `Display.reaches(tile, open)` the
     tile holds no player and asks no MRL, so far displays decode nothing and call no site; the server clock keeps the
@@ -205,9 +218,10 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `tick()` (server) also derives the light (`lit && active && hasUrl`, written to `LIGHT` only on change with
   `UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE`) and the comparator level (1..15 over the clock, neighbours updated on change).
   A chunk unload reaches `setRemoved` (`LevelChunk.clearAllBlockEntities`), which releases player and clock.
-- Persistence: `saveAdditional`/`loadAdditional` delegate to `DisplayData`; `getUpdateTag` is the full tag;
+- Persistence: `saveAdditional`/`load` delegate to `DisplayData`; `getUpdateTag` is the full tag;
   `handleUpdateTag` is not overridden (a client receiving data must never `setDirty`). `onlyOpCanSetNbt()` is true: data
   copied onto the item never passed `canSave`, so only an operator places a display that brings its own.
+- `getRenderBoundingBox()`: the Forge loader hook over `renderBounds()`, which Forge frustum-culls the tile with.
 - ↪ Server-side change: mutate `data`, call `setDirty()`; the clock reconciles on the next tick.
 
 ### `DisplayData` (`common/block/data`)
@@ -221,12 +235,15 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `entryIndex` and the `url` field mirror the entry on air; `entry()`, `getUrl()`, `getSource()`, `setUrl` (clears the
   list), `nextUrl`/`prevUrl` wrap. `composePlaylist`/`decomposePlaylist` write one line per entry
   (`url`, `url<TAB>owner`, `url<TAB>owner<TAB>source`) and dedupe on `url#source`. `listTag(list, index)` feeds
-  `DataListSyncPacket`.
+  `DataListSyncPacket` with the list in its wire form (no owners). ⚠ `fits(list)` is the wire limit: `MAX_PLAYLIST` (128)
+  entries within `MAX_PLAYLIST_BYTES` (30000 UTF-8 bytes), because this Minecraft version disconnects a client whose
+  packet passes 32767 bytes; `DisplayScreen` checks it before a list leaves (`append`, `expand`, `play`, `flush`).
 - Server writes: `sync(tile, player, nbt)` applies only the keys present, every value through its config clamp (alpha
   and brightness 0..255, finite rotation), caps-gated keys ignored; `syncList` refuses lists over `MAX_PLAYLIST` entries
-  or `MAX_PLAYLIST_BYTES`, checks `canSave` on every line, and never trusts owners from the wire (known entries keep
-  their owner, new ones get the sender). Both answer a refusal with `reject` (red action-bar line + `setDirty()` so the
-  sender snaps back to the authoritative data).
+  or `MAX_PLAYLIST_BYTES` (`gui.source.full`), checks `canSave` on every line, and never trusts owners from the wire
+  (known entries keep their owner, new ones get the sender). Both answer a refusal with `reject(tile, player, key)` (red
+  action-bar line + `setDirty()` so the sender snaps back to the authoritative data); `refusal(url)` picks the key of a
+  refused text.
 - `Patch` builder: setters write only what differs from the tile (floats within 1e-4), `empty()`, `nbt()`.
 - Audio position: `audioOffset` 0 = BLOCK, `projectionDistance` = PROJECTION, half = CENTER; `getAudioPosition()` uses
   exact float equality. ⚠ Send the audio position together with a projection change.
@@ -251,10 +268,11 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `isLink(url)` (a link to a site: `http(s)`, `rtmp(s)`, `rtsp(s)` and `water://remote|global`; paths, `file:`,
   `water://local` and any other scheme are not; never touches the disk), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien
   Skies, then plain), `deltaFrames()`, `tileType(caps)`. ↪ Every reach check goes through `getDistance`.
-- Registry entries are `Supplier`s from `Platform.register`, declared in dependency order (data component `remote`,
-  blocks `frame|tv_box|big_tv|tv|projector` = `DisplayBlock.of(caps)`, five tile types `TILE_*` kept per kind so saved
-  worlds keep their displays, items `remote` + one `BlockItem` each, the creative tab with `displayItems`, the `display`
-  sound). ⚠ Fabric registers each one the moment it is declared, so a factory may only `.get()` entries declared above it.
+- Registry entries are `Supplier`s from `Platform.register`, declared in dependency order (blocks
+  `frame|tv_box|big_tv|tv|projector` = `DisplayBlock.of(caps)`, five tile types `TILE_*` kept per kind so saved worlds
+  keep their displays, items `remote` + one `BlockItem` each, the creative tab with `displayItems`, the `display`
+  sound). ⚠ A loader may register each one the moment it is declared, so a factory may only `.get()` entries declared
+  above it. `deltaFrames()` is `Minecraft.getFrameTime()` on this version.
 - `WaterFramesClient` (final): client entry. `init()` (`WaterFramesConfig.initClient`, `ScreenWidgets.register`),
   `renderers(registry)` (hands `DisplayRenderer::new` for the five tile types to the loader), `openScreen`,
   `registerTexture`/`unregisterTexture` (client callers only).
@@ -289,16 +307,18 @@ Quick session notes, pending tasks and reminders (owner and agents).
   and `canControl(ServerPlayer, tile)`: same level, within `max(maxRcDis, reach + 3)`, then `canInteractBlock` or a
   bound remote in either hand with `canInteractRemote`. ⚠ With the permissions API on, every `can*` answers
   optimistically on the client (the handler only exists on the server); the answer comes from `Platform.permission`
-  (NeoForge `PermissionAPI`, Fabric: granted default or op level 2). Nodes (`Permission` enum): `waterframes.displays.save|interact|
+  (Forge `PermissionAPI`). The arm reach in `canControl` is `Platform.reach` (Forge `getBlockReach`). Nodes (`Permission` enum): `waterframes.displays.save|interact|
   interact.frame|interact.projector|interact.tv`, `remote.interact`, `remote.bind`, `whitelist.bypass`.
 - ⚠ No site list of its own: WaterMedia's `player.whitelist` and `player.blacklist` (`config/watermedia.toml`) judge
   a link where its MRL loads, on each client. A refused media ends `MRL.Status.BLOCKED` and `SourceRow.blocked(mrl)`
   names the reason (`waterframes.status.blocked.whitelist|blacklist|mature`) for the status badge and the URL field.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "9"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
-  `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
-  handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
+- `VERSION = "9"` (public, the protocol version of the Forge channel): bump on any packet change. ⚠ Minecraft 1.20.1
+  has no payload type: every packet implements `Payload` (`write(FriendlyByteBuf)`) and has a buffer constructor that
+  reads the same fields in the same order. `init()` declares each one once through `Platform.payload(class, reader,
+  flow, handler)`, ⚠ in a fixed order (the order is the wire id); handlers take `(packet, Player)`: the sender on the
+  server, the local player on a client.
 - Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
   then `applyClient`; serverbound runs `allowed` (`WaterFramesConfig.canControl`, one WARN per server life) then `apply`, `setChanged` and a chunk broadcast.
   `onData` (client → server) runs `allowed` then `applyServer`. `onMediaSync` (server → client) feeds `tile.sync`.
@@ -317,7 +337,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
   `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`,
-  `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`).
+  `ReloadAllPacket` (empty, every read hands back `INSTANCE`).
 
 ### `WaterFramesCommand`
 - One server tree, no client commands. The root is open to everyone, while `edit`, `audit` and `give` each need
@@ -331,53 +351,51 @@ Quick session notes, pending tasks and reminders (owner and agents).
   suggested from the enums and parsed case-insensitively (`getEnum`, `argument.enum.invalid`): no custom argument type to
   register per loader.
 
-### `RemoteControl`, `RemoteData`, `CodecManager` (`common/item`)
+### `RemoteControl`, `RemoteData` (`common/item`)
 - Sneak-use on a display binds (`canBindRemote`), use opens the remote screen within `maxRcDis` in the same dimension
   (`canInteractRemote`; the range is checked before the chunk is touched), sneak-use in the air unbinds, a dead binding
   unbinds itself. Static `bound(stack, level, pos)`. `RemoteData(dimension, x, y, z)` with `RemoteData(level, pos)`,
-  `pos()`, `matches(level, pos)`; persistent and stream codecs in `CodecManager`.
+  `pos()`, `matches(level, pos)`. ⚠ No data components on this version: the binding lives in the stack tag, through
+  `RemoteData.read(stack)` (null when unbound), `write(stack)` and `clear(stack)`, with the keys of 2.x (`dimension`
+  string, `position` int array of three) so remotes bound before the update keep working.
 
 ### Compat (`common/compat`)
 - `SableCompat` / `VSCompat` (distance through sub-levels and ships), `WVCompat` (WaterVision screen hand-off from the
   Media tab). The stub sources under `dev/ryanhcode` and `org/valkyrienskies` are compile-only and excluded from the jar.
 
 ### Build and metadata
-- Root `build.gradle` (the MDK multiloader template plus the WaterFrames blocks): declares ModDevGradle, Loom
-  (`net.fabricmc.fabric-loom-remap`) and the publish plugin (one plugin classloader), checks `modversion` against
-  `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties`. `subprojects {}` gives every
-  module the toolchain and the repositories, each filtered to its groups: Parchment, cursemaven (WaterVision) and
-  JitPack (WaterMedia, its binaries and WaterConfig), plus `compileOnly` WaterConfig + WaterVision. `configure(loaders)`
-  compiles the common sources into each loader jar (`compileOnly project(':common')` is IDE visibility only), copies
-  the common resources, expands the keys of `gradle.properties` as `$key` into `META-INF/neoforge.mods.toml`,
-  `fabric.mod.json` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge `834607`,
-  Modrinth `eBzFuVTM`). The Modrinth version number is the project `version`, `<LOADER>-mc<mc>-v<modversion>`, and the
-  display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens one release holding every loader jar
-  on the checked out commit (`git rev-parse HEAD`): a version branch is released by the run of master's tag, where `GITHUB_SHA` names master.
-  `-Pprebuilt` points every upload at its jar under `build/libs` with no task behind it, for the CI jobs that upload jars built by an earlier job.
+- Root `build.gradle` (the MDK multiloader template adapted to ForgeGradle 7, plus the WaterFrames blocks): declares
+  ForgeGradle 7 (`net.minecraftforge.gradle`), its renamer and the publish plugin (one plugin classloader), checks
+  `modversion` against `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties` (only
+  `forge` here). `subprojects {}` gives the module the toolchain and the repositories, each filtered to its groups:
+  cursemaven (WaterVision) and JitPack (WaterMedia, its binaries and WaterConfig), plus Maven Central and `compileOnly`
+  WaterConfig + WaterVision. `configure(loaders)` adds `common/src/main/java` and `common/src/main/resources` as source
+  folders of `:forge` (there is no `common` project on this branch), expands the keys of `gradle.properties` as `$key`
+  into `META-INF/mods.toml` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge
+  `834607`, Modrinth `eBzFuVTM`). The Modrinth version number is the project `version`, `<LOADER>-mc<mc>-v<modversion>`,
+  and the display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens the release holding the jar on the checked out commit (`git rev-parse HEAD`): this branch is released by the run of master's tag, where `GITHUB_SHA` names master. `-Pprebuilt` points every upload at its jar under `build/libs` with no task behind it, for the CI jobs that upload jars built by an earlier job.
   `announceDiscord` (publishing group, root project) posts the release announcement, see "Releases" in §0.
   `removeSemicolonSpace` walks `*/src/**/*.java`.
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
   the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
-- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
-  `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,
-  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, publishes `jar`. ⚠ The runs set
-  `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a forced JLine
-  redraws the server `> ` prompt after every log line. `fabric/build.gradle`: Loom with Mojang +
-  Parchment (the `neoForge.parchment.*` keys), Fabric Loader + API, WaterMedia `modImplementation` + binaries
-  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the access
-  widener, run dirs through `runDirectory` (`runDir` is deprecated), the AT excluded from resources, publishes
-  `remapJar` and requires `fabric-api`.
-- `accesstransformer.cfg` (common) and `waterframes.accesswidener` (fabric) open the same members: `RenderType$CompositeState`,
-  `RenderStateShard$TextureStateShard`, `BlockEntityType$BlockEntitySupplier`, `Channel.<init>(int)`,
-  `RenderType.create(... CompositeState)`, the `SoundManager`/`SoundEngine`/`ChannelAccess`/`ChannelHandle` internals for
-  `DisplaySound`, `Minecraft.gameThread` and the four `RenderStateShard` constants. ⚠ Keep both files in step (NeoForge
-  used to open the first group itself; vanilla does not). ⚠ A Minecraft update must re-check these first.
-- `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`). `waterframes` requires
-  `minecraft` (`minecraftrange`) and `watermedia` (BOTH, ordering AFTER). `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
-  `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabricloader`
-  (`fabricloaderrange`, the oldest loader accepted; the build runs on `fabricloaderversion`), `fabric-api` and
-  `watermedia` (`fabricwatermediarange`), suggests `watervision`.
+- `forge/build.gradle`: Parchment through the mavenizer (`mappingschannel`, `mappingsversion`), the common AT, the runs,
+  Forge as `minecraft.dependency(...)`, WaterMedia `implementation` + binaries `runtimeOnly` (neither touches Minecraft,
+  so no renaming). `jar` builds the named jar into `build/devlibs` with the `dev` classifier and the renamer task
+  `reobfJar` turns it into the SRG one in `build/libs`, which is the file that publishes.
+  ⚠ The runs set `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a
+  forced JLine redraws the server `> ` prompt after every log line. ⚠ `compileJava` of `forge` carries
+  `-Xlint:-removal`: Forge 47.4 marks the `ResourceLocation` constructors the sources use for removal (TODO in the
+  script: move them to the factories).
+- `accesstransformer.cfg` (common) opens `RenderType$CompositeState`, `RenderStateShard$TextureStateShard`,
+  `BlockEntityType$BlockEntitySupplier`, `Channel.<init>(int)`, `RenderType.create(... CompositeState)`, the
+  `SoundManager`/`SoundEngine`/`ChannelAccess`/`ChannelHandle` internals for `DisplaySound`, `Minecraft.gameThread` and
+  the four `RenderStateShard` constants. ⚠ It is written in Mojang names: the mavenizer applies it to the named
+  Minecraft of the dev environment and `reobfJar` (`accessTransformers = true`) rewrites the copy inside the jar to the
+  SRG names Forge runs on. ⚠ A Minecraft update must re-check these first.
+- `mods.toml` (Forge): `waterframes` (`displayTest=MATCH_VERSION`) and `waterui` (`IGNORE_ALL_VERSION`), both depending on `forge`
+  (`forgerange`), `minecraft` (`minecraftrange`) and `watermedia` (`watermediarange`, mandatory, ordering AFTER). The toml has no access transformer
+  table on this version, Forge reads `META-INF/accesstransformer.cfg` by its name.
 
 ## 4. Client display, render and sound (`client/display`, `client/rendering`, `client/sound`)
 
@@ -412,14 +430,14 @@ Quick session notes, pending tasks and reminders (owner and agents).
 
 ### `DisplayList`
 - Plain client list: `add`, `remove`, `reloadAll()` (every tile `reload()`), `release()` when the client level goes away
-  (NeoForge `LevelEvent.Unload`; Fabric `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT`), and `paused(paused)` when the
-  pause state flips (NeoForge `ClientPauseChangeEvent.Post`; Fabric watches `isPaused()` on `START_CLIENT_TICK`) →
+  (Forge `LevelEvent.Unload`), and `paused(paused)` when the pause state flips (Forge has no event for it on this
+  version, `WaterFramesForgeClient` watches `isPaused()` on the client tick) →
   `IntegratedServer.execute(() -> DisplayTile.holdSessions(paused))` (no-op without an integrated server). Walks iterate a copy because releasing removes.
 
 ### `DisplayRenderer`
 - `BlockEntityRenderer<DisplayTile>`: culls by distance from the projected anchor (block centre + normal *
-  `projectionDistance`), `shouldRenderOffScreen` always (vanilla would cull a picture with its block section; NeoForge
-  still frustum-culls by the `getRenderBoundingBox` loader hook, from `tile.renderBounds()`). Draws
+  `projectionDistance`), `shouldRenderOffScreen` always (vanilla would cull a picture with its block section; Forge
+  still frustum-culls by the tile's `getRenderBoundingBox` loader hook, from `renderBounds()`). Draws
   one quad (both faces for `renderBothSides`, back face for projectors) rotated by `-data.rotation` around the facing
   normal, grown by `caps.growSize()` on the `growMax` side, full bright, colour = brightness, alpha = alpha. Render
   type: `entityTranslucentCull` under `shaderMode`, else the memoized `BLOCK_TRANSLUCENT_CULL_CUSTOM_TEXTURE`.
@@ -429,8 +447,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `DisplaySound` (`AbstractTickableSoundInstance`, event `waterframes:display`, RECORDS): `create(display, tile, source)`
   plays through the vanilla pipeline, then swaps the pooled channel for a `SourceWrapper` over WaterMedia's AL source,
   removes the handle from `channelAccess.channels` and completes an empty stream handed out by the stream loader hooks
-  (`getStream` NeoForge, `getAudioStream` Fabric), so the engine walks its streaming path where audio mods hook it
-  (NeoForge fires `PlayStreamingSourceEvent` there). `relative` = `!display.spatial()`, set once. `refresh()` per tick:
+  (`getStream` on Forge, `getAudioStream` being the inert Fabric twin), so the engine walks its streaming path where audio mods hook it
+  (Forge fires `PlayStreamingSourceEvent` there). `relative` = `!display.spatial()`, set once. `refresh()` per tick:
   a relative sound stays head-locked at 0,0,0 with `soundVol(true)` (the display's falloff); a 3D one sits at
   `soundPos(side)`, `soundVol(false)` and `linearRange(min, max + 1)`; pitch = player speed. `drop()` stops the sound
   for both sides.
@@ -616,7 +634,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   ancestors), `Switch` (`value`, `source`, `onToggle`; with a source the knob follows the source only), `Slider` (`range`,
   `value`, `stepped`, `icon`, `onChange` per move, `onCommit` on release; right click opens an `InputNumber` editor),
   `Stepper` (`InputNumber` + 9 px `+`/`-` column; `onChange`/`onCommit` also fire for code-driven writes), `InputText`
-  (vanilla `EditBox`; `onChange`, `onSubmit`, `onCommit` on blur or Enter when changed since focus), `InputNumber`,
+  (vanilla `EditBox`, ticked by the widget since its caret blinks on the box's tick count on this version; `onChange`,
+  `onSubmit`, `onCommit` on blur or Enter when changed since focus), `InputNumber`,
   `ValueFormat` (`RAW`, `PERCENT`, `RAW_PERCENT`, `ANGLE`, `BLOCKS`, `BLOCKS_DECIMAL`, `DURATION`; statics `decimal`,
   `timestamp`), `ProgressBar`/`SeekBar` (suppliers read every draw; `onSeekStart/onSeek/onSeekEnd/onScroll`; press needs
   `max > 0`), `IconView` (tag `Icon`), `ItemIcon` (`flipX` one-way), `PlayerHead` (live `PlayerInfo`), `Spacer`, `Blank`.
@@ -631,7 +650,11 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `fieldHover`, `selection`, `danger`, `dangerBorder`), roles `panel`/`clickable`/`nested`/`bar` (`ElementTheme`),
   sub-themes `toggle` (`SwitchTheme`), `slider`, `progress`, `scroll`; presets `WATERUI` and `ERROR` (⚠ the spec's
   `MINECRAFT` preset exists only as `themes/minecraft.ui.json`). `Face {NONE, BAR, NESTED, CLICKABLE, PANEL}`.
-  Drawables: `Color`, `Icon` (`drawSquared`, `drawExact`), `Sprite` (nine-slice), `ThemeRole` (live resolve).
+  Drawables: `Color`, `Icon` (`drawSquared`, `drawExact`), `Sprite`, `ThemeRole` (live resolve). ⚠ Minecraft 1.20.1 has
+  no GUI sprite atlas: `Sprite` maps the vanilla ids the later versions name (`widget/button[_highlighted|_disabled]`,
+  `widget/slider[_highlighted]`, `widget/slider_handle[_highlighted]`) onto nine-sliced frames of `widgets.png` and
+  `slider.png`, paints `widget/text_field*` and `widget/scroller*` with the plain colours the game uses here, and draws
+  any other id as the stretched texture `<ns>:textures/gui/sprites/<path>.png`.
   ⚠ `Palette.argb` truncates alpha (`0.5f` → 127). ⚠ `panel` must be non-null (selected tab and `EDGE` frame read it).
 - `WaterScreen extends Screen implements UIHost`: `(id, width, height)`; `init()` (also on resize) clears, inflates,
   calls `build()`, re-inflates open dialogs, queues a reflow. Dialog stack (`openDialog`, `closeDialog`, `topDialog`),
@@ -660,24 +683,25 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - ⚠ Not yet validated in game by WaterMedia itself (their PENDING H16); WaterFrames only checked that a stereo video
   registers without OpenAL errors.
 
-## 8. Loader layer (`common/.../platform`, `neoforge/**`, `fabric/**`)
+## 8. Loader layer (`common/.../platform`, `forge/**`)
 
 ### `Platform` and `Permission` (common)
 - `Platform` (interface): the only door from common code into a loader. `Platform.INSTANCE` comes from `ServiceLoader`
   over `META-INF/services/me.srrapero720.waterframes.platform.Platform` (one per loader module). Members: `name()`,
-  `installed(modId)`, `version(modId)`, `register(registryKey, name, factory)` (`Supplier` holder), `payload(type, codec,
-  Flow, handler)`, `toPlayer`, `toChunk`, `toServer` (client only), `permission(ServerPlayer, Permission)`. `Flow`:
-  `CLIENTBOUND`, `SERVERBOUND`, `BIDIRECTIONAL` (`clientbound()`/`serverbound()`). ⚠ No side query on purpose: side
-  decisions belong to the loader entry points, never to a runtime check in common code.
+  `installed(modId)`, `version(modId)`, `register(registryKey, name, factory)` (`Supplier` holder), `payload(class,
+  reader, Flow, handler)`, `toPlayer`, `toChunk`, `toServer` (client only), `permission(ServerPlayer, Permission)`,
+  `reach(Player)` (block reach, a loader matter on this version). `Flow`: `CLIENTBOUND`, `SERVERBOUND`, `BIDIRECTIONAL`
+  (`clientbound()`/`serverbound()`). ⚠ No side query on purpose: side decisions belong to the loader entry points,
+  never to a runtime check in common code.
 - `Permission` (enum): `node`, `granted` (default answer), `title`, `description` for the eight nodes.
-- ↪ Something new from a loader: add one `Platform` member and implement it in both platforms. A loader event that
-  common code reacts to: a common static method plus one listener line in each loader entry.
+- ↪ Something new from a loader: add one `Platform` member and implement it in every platform. A loader event that
+  common code reacts to: a common static method plus one listener line in the loader entry.
 
 ### Side safety without `@OnlyIn` / `EnvType`
-- Client-only classes: `WaterFramesClient`, `client/**`, `waterui/**` and the loader client entries. Only the loader
-  client entries (`WaterFramesNeoForgeClient`, `WaterUINeoForge`, Fabric `client` entrypoints) reach them, so a dedicated
-  server never loads them. Every other class is server-loaded and follows these rules, which rely on the JVM resolving a
-  class only when an instruction that needs it runs.
+- Client-only classes: `WaterFramesClient`, `client/**`, `waterui/**` and `WaterFramesForgeClient`. Only the dist check
+  of `WaterFramesForge`, the one of `WaterUIForge` and the client branch of `ForgePlatform`'s packet consumer reach
+  them, so a dedicated server never loads them. Every other class is server-loaded and follows these rules, which rely
+  on the JVM resolving a class only when an instruction that needs it runs.
 - Client types may appear only in method bodies that never run on a server: the client branches of
   `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openScreen`, `WaterFrames.deltaFrames`,
   `DisplayNetwork.onReloadAll`. There they are only called, read or method-referenced on the exact type
@@ -689,40 +713,41 @@ Quick session notes, pending tasks and reminders (owner and agents).
   method signature of a class something reflects over: WaterConfig reads every `@Spec` class field by reflection.
 - ↪ Bigger client work goes to a client class through a static call whose descriptor names only shared types:
   `WaterFramesClient.openScreen(DisplayTile, Function<DisplayTile, Screen>)` (erased to `Function`), `registerTexture`,
-  `renderers(BiConsumer)`.
+  `renderers(BiConsumer)`, `Display.reaches(DisplayTile, boolean)`, `WaterFramesForgeClient.player()` (returns `Player`).
 - Logical side checks (`level.isClientSide()`, `player instanceof ServerPlayer`) are fine: packet handlers use them, and
   they are not physical side checks.
-- ⚠ Check: the dev jars carry the client classes on both loaders (the NeoForge artifact holds `Minecraft.class`, Loom
-  runs the merged jar), so a server that boots in dev proves nothing alone. Boot both `runServer` tasks with
-  `JAVA_TOOL_OPTIONS=-Xlog:class+load=info:file=<log>` (scratch init script) and grep
-  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05 and 2026-11-29 runs found nothing except vanilla's
-  own `LanServerPinger` on NeoForge.
+- ⚠ Check: the dev jar carries the client classes (the Forge artifact holds `Minecraft.class`), so boot `:forge:runServer`
+  after touching any server-loaded class; Forge's dist cleaner stops the server when one of them loads a client class.
+  The 2026-11-18 run booted clean, opened sessions for a TV, a frame and a projector and served a dev client.
 
-### NeoForge (`me.srrapero720.waterframes.neoforge`, `me.srrapero720.waterui.neoforge`)
-- `NeoForgePlatform`: built by the ServiceLoader inside the mod constructor; takes the mod bus from `ModList`, keeps one
-  `DeferredRegister` per registry (registered on the bus when created), queues payloads for
-  `RegisterPayloadHandlersEvent` (`registrar(DisplayNetwork.VERSION)`), registers the `PermissionNode`s on
-  `PermissionGatherEvent.Nodes` and answers through `PermissionAPI.getPermission`. `installed`/`version` read
-  `FMLLoader.getLoadingModList()` (safe from static initializers).
-- `WaterFramesNeoForge` (`@Mod`): `WaterFrames.init()`, commands, server `LevelEvent.Unload` → `DisplayTile.close`,
-  `PlayerLoggedInEvent` → `WaterFramesConfig.sync`.
-- `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
-  listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
-  `WaterFramesClient.renderers`, client `LevelEvent.Unload` → `DisplayList.release`,
-  `ClientPauseChangeEvent.Post` → `DisplayList.paused`, `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore`.
-- `WaterUINeoForge` (`@Mod(value = waterui, dist = CLIENT)`): `enqueueWork(WaterUI::bootstrap)` and the `UILoader`.
+### Forge (`me.srrapero720.waterframes.forge`, `me.srrapero720.waterui.forge`)
+- `ForgePlatform`: built by the ServiceLoader inside the mod constructor; takes the mod bus from the `FMLModContainer`
+  in `ModList`, keeps one `DeferredRegister` per registry (registered on the bus when created), registers the
+  `PermissionNode`s on `PermissionGatherEvent.Nodes` and answers through `PermissionAPI.getPermission`.
+  `installed`/`version` read `FMLLoader.getLoadingModList()` (safe from static initializers); `reach` is
+  `player.getBlockReach()`.
+  - Network: one `SimpleChannel` `waterframes:network` on `DisplayNetwork.VERSION`. A server only accepts clients on its
+    version; a client also joins servers without the mod (`NetworkRegistry.acceptMissingOr`). `payload` registers a
+    message per call with a running discriminator (hence the fixed declaration order), `Payload::write` as encoder, the
+    buffer constructor as decoder and `consumerMainThread`; the handler gets `context.getSender()` on the server and
+    `WaterFramesForgeClient.player()` on a client. `toChunk` walks `chunkMap.getPlayers` (Forge's own chunk target wants
+    the chunk and would load it). ⚠ Forge queues the consumer in a future nobody reads: the handler runs inside a
+    try/catch that logs its first failure (`failureWarned`), or it would vanish without a trace.
+- `WaterFramesForge` (`@Mod`, takes `FMLJavaModLoadingContext` as constructor parameter: `get()` is deprecated for
+  removal since 47.4): `WaterFrames.init()`, commands, server `LevelEvent.Unload` → `DisplayTile.close`,
+  `PlayerLoggedInEvent` → `WaterFramesConfig.sync`, then `WaterFramesForgeClient.init(bus)` when the dist is CLIENT.
+- `WaterFramesForgeClient` (plain final class, package-private statics): client setup →
+  `enqueueWork(WaterFramesClient::init)` (setup listeners run in parallel across mods; the queue keeps it on the main
+  thread. ⚠ Forge runs it before WaterUI's bootstrap, the log counts 27 tags instead of 25; the catalog is plain maps,
+  so the order does not matter), `RegisterRenderers` → `WaterFramesClient.renderers`, client
+  `LevelEvent.Unload` → `DisplayList.release`, `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore`.
+  Forge fires no pause event on this version: a `ClientTickEvent` (START) watches `Minecraft.isPaused()` and calls
+  `DisplayList.paused` when it flips.
+- `WaterUIForge` (`@Mod(waterui)`): returns at once on a dedicated server; on a client `enqueueWork(WaterUI::bootstrap)`
+  and the `UILoader` on `RegisterClientReloadListenersEvent`.
+- ⚠ Listeners are typed lambdas (`(final XEvent event) -> ...`): Forge's event bus reads the event type off the lambda.
 
-### Fabric (`me.srrapero720.waterframes.fabric`, `me.srrapero720.waterui.fabric`)
-- `FabricPlatform`: registers on the spot (`Registry.register` into `BuiltInRegistries.REGISTRY.get(key)`), payload types
-  in `PayloadTypeRegistry.playS2C/playC2S`, serverbound receivers at once, clientbound ones recorded in `RECEIVERS`
-  (`Receiver(type, handler)`) for the client entry; `toChunk` walks `PlayerLookup.tracking`; `permission` = `granted` or
-  op level 2 (no Fabric permission API).
-- `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
-  → `WaterFramesConfig.sync`.
-- `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
-  through `BlockEntityRenderers::register`, pause watch on `START_CLIENT_TICK`,
-  `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` on disconnect).
-- `WaterUIFabric` (`client`, listed first): `WaterUI.bootstrap()` and a `UILoader` subclass implementing
-  `IdentifiableResourceReloadListener` (`waterui:documents`) for `ResourceManagerHelper`.
-- ⚠ Known Fabric gaps (no API there): redstone dust does not bend into a display, a remote does not drop shields, NeoForge's
-  render box culling is replaced by global rendering, and the permission API falls back to op levels.
+### Fabric (disabled)
+- `fabric/` is the 1.21.1 module, untouched and out of the build. Porting it means Loom back in `settings.gradle` and
+  the root plugins block, a `FabricPlatform` over the `Payload` API of this branch (`FriendlyByteBuf` packets), the
+  1.20.1 Fabric API events and an access widener mirroring `accesstransformer.cfg`.

@@ -1,9 +1,8 @@
 package me.srrapero720.waterframes.platform;
 
+import me.srrapero720.waterframes.common.network.Payload;
 import net.minecraft.core.Registry;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 
 import java.util.ServiceLoader;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -37,22 +37,25 @@ public interface Platform {
     <R, T extends R> Supplier<T> register(ResourceKey<? extends Registry<R>> registry, String name, Supplier<T> factory);
 
     /**
-     * Declares a payload, the way it travels and its handler. Handlers run on the main thread of the receiving
-     * side and get the sending player on the server, the local player on the client.
+     * Declares a payload, its buffer reader, the way it travels and its handler. Handlers run on the main thread
+     * of the receiving side and get the sending player on the server, the local player on the client.
      */
-    <T extends CustomPacketPayload> void payload(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec, Flow flow, BiConsumer<T, Player> handler);
+    <T extends Payload> void payload(Class<T> type, Function<FriendlyByteBuf, T> reader, Flow flow, BiConsumer<T, Player> handler);
 
     /** Sends a payload to one player. */
-    void toPlayer(ServerPlayer player, CustomPacketPayload payload);
+    void toPlayer(ServerPlayer player, Payload payload);
 
     /** Sends a payload to every player tracking a chunk. */
-    void toChunk(ServerLevel level, ChunkPos pos, CustomPacketPayload payload);
+    void toChunk(ServerLevel level, ChunkPos pos, Payload payload);
 
     /** Sends a payload from this client to the server; client only. */
-    void toServer(CustomPacketPayload payload);
+    void toServer(Payload payload);
 
     /** Answer of the loader's permission API; a loader without one answers from the vanilla operator level. */
     boolean permission(ServerPlayer player, Permission permission);
+
+    /** How far a player reaches a block from; this Minecraft version leaves it to the loader. */
+    double reach(Player player);
 
     /** Directions a payload may travel. */
     enum Flow {

@@ -24,7 +24,6 @@ import me.srrapero720.waterframes.common.network.packets.VolumeRangePacket;
 import me.srrapero720.waterframes.platform.Platform;
 import me.srrapero720.waterframes.platform.Platform.Flow;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -42,7 +41,7 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
  */
 public final class DisplayNetwork {
     private static final Marker IT = MarkerManager.getMarker(DisplayNetwork.class.getSimpleName());
-    /** Protocol version; bump on any payload or codec change. NeoForge rejects a mismatched client while it joins. */
+    /** Protocol version; bump on any packet change. The loader rejects a mismatched client while it joins. */
     public static final String VERSION = "9";
 
     // REPEATABLE ANOMALIES LOG THEIR FIRST OCCURRENCE ONLY; HANDLERS RUN ON THE MAIN THREAD
@@ -51,31 +50,27 @@ public final class DisplayNetwork {
 
     private DisplayNetwork() {}
 
-    public static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(final String name) {
-        return new CustomPacketPayload.Type<>(WaterFrames.asResource(name));
-    }
-
     /** Declares every payload of the mod to the loader; called once from {@link WaterFrames#init()}. */
     public static void init() {
         final Platform platform = Platform.INSTANCE;
-        platform.payload(ActivePacket.TYPE, ActivePacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(LoopPacket.TYPE, LoopPacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(MutePacket.TYPE, MutePacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(NextPacket.TYPE, NextPacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(PausePacket.TYPE, PausePacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(PositionPacket.TYPE, PositionPacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(PreviousPacket.TYPE, PreviousPacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(SeekPacket.TYPE, SeekPacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(VolumePacket.TYPE, VolumePacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
-        platform.payload(VolumeRangePacket.TYPE, VolumeRangePacket.CODEC, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(ActivePacket.class, ActivePacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(LoopPacket.class, LoopPacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(MutePacket.class, MutePacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(NextPacket.class, NextPacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(PausePacket.class, PausePacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(PositionPacket.class, PositionPacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(PreviousPacket.class, PreviousPacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(SeekPacket.class, SeekPacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(VolumePacket.class, VolumePacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
+        platform.payload(VolumeRangePacket.class, VolumeRangePacket::new, Flow.BIDIRECTIONAL, DisplayNetwork::onControl);
 
-        platform.payload(MediaSyncPacket.TYPE, MediaSyncPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onMediaSync);
-        platform.payload(MediaReportPacket.TYPE, MediaReportPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onMediaReport);
-        platform.payload(DataSyncPacket.TYPE, DataSyncPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onData);
-        platform.payload(DataListSyncPacket.TYPE, DataListSyncPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onData);
-        platform.payload(OpenScreenPacket.TYPE, OpenScreenPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOpenScreen);
-        platform.payload(ConfigSyncPacket.TYPE, ConfigSyncPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onConfigSync);
-        platform.payload(ReloadAllPacket.TYPE, ReloadAllPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onReloadAll);
+        platform.payload(MediaSyncPacket.class, MediaSyncPacket::new, Flow.CLIENTBOUND, DisplayNetwork::onMediaSync);
+        platform.payload(MediaReportPacket.class, MediaReportPacket::new, Flow.SERVERBOUND, DisplayNetwork::onMediaReport);
+        platform.payload(DataSyncPacket.class, DataSyncPacket::new, Flow.SERVERBOUND, DisplayNetwork::onData);
+        platform.payload(DataListSyncPacket.class, DataListSyncPacket::new, Flow.SERVERBOUND, DisplayNetwork::onData);
+        platform.payload(OpenScreenPacket.class, OpenScreenPacket::new, Flow.CLIENTBOUND, DisplayNetwork::onOpenScreen);
+        platform.payload(ConfigSyncPacket.class, ConfigSyncPacket::new, Flow.CLIENTBOUND, DisplayNetwork::onConfigSync);
+        platform.payload(ReloadAllPacket.class, buffer -> ReloadAllPacket.INSTANCE, Flow.CLIENTBOUND, DisplayNetwork::onReloadAll);
     }
 
     // ==========================================================================
@@ -88,11 +83,11 @@ public final class DisplayNetwork {
     }
 
     /** Pushes a payload to everyone who can see the block, which is everyone who cares about it. */
-    public static void sendChunk(final ServerLevel level, final BlockPos pos, final CustomPacketPayload payload) {
+    public static void sendChunk(final ServerLevel level, final BlockPos pos, final Payload payload) {
         Platform.INSTANCE.toChunk(level, new ChunkPos(pos), payload);
     }
 
-    public static void sendServer(final CustomPacketPayload packet) {
+    public static void sendServer(final Payload packet) {
         Platform.INSTANCE.toServer(packet);
     }
 

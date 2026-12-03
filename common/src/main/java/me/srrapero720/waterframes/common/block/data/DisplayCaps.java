@@ -1,6 +1,5 @@
 package me.srrapero720.waterframes.common.block.data;
 
-import com.mojang.serialization.Codec;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.common.block.DisplayBlock;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
@@ -9,21 +8,19 @@ import me.srrapero720.waterframes.common.util.Axis;
 import me.srrapero720.waterframes.common.util.Facing;
 import me.srrapero720.waterframes.platform.Permission;
 import net.minecraft.core.Direction;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Locale;
 
 /**
  * Everything that tells one display kind apart from another: which render paths it takes, which
  * data it keeps, how it sits in the world and the geometry of its picture and hitbox. The block
  * and the tile are shared by every kind and read all of it from here.
  */
-public enum DisplayCaps implements StringRepresentable {
+public enum DisplayCaps {
     FRAME(true, false, true, true, false, false, 0.001f, BlockStateProperties.FACING),
     PROJECTOR(false, true, true, true, false, false, 0.999f, BlockStateProperties.HORIZONTAL_FACING),
     TV(false, false, false, false, false, true, 0.001f, BlockStateProperties.HORIZONTAL_FACING),
@@ -31,7 +28,6 @@ public enum DisplayCaps implements StringRepresentable {
     TV_BOX(false, false, false, false, true, true, 0.001f, BlockStateProperties.HORIZONTAL_FACING);
 
     public static final DisplayCaps[] VALUES = values();
-    public static final Codec<DisplayCaps> CODEC = StringRepresentable.fromEnum(() -> VALUES);
 
     // FRAME GEOMETRY: HALF A PIXEL THICK, THE PICTURE SITS ON ITS FACE
     public static final float FRAME_THICKNESS = 0.0625f / 2f;
@@ -94,11 +90,6 @@ public enum DisplayCaps implements StringRepresentable {
             case PROJECTOR -> WaterFramesConfig.maxProjDis(8f);
             case TV, BIG_TV, TV_BOX -> 0f;
         };
-    }
-
-    @Override
-    public String getSerializedName() {
-        return this.name().toLowerCase(Locale.ROOT);
     }
 
     // ==========================================================================

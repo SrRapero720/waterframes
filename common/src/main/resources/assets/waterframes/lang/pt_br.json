@@ -80,6 +80,7 @@
     "waterframes.gui.url.tooltip.no_permission": "Você não tem permissão para salvar mídia aqui",
     "waterframes.gui.url.tooltip.invalid_url": "Aviso: URL inválida",
     "waterframes.gui.url.tooltip.local_path": "Apenas administradores podem usar arquivos locais ou este tipo de link",
+    "waterframes.gui.source.full": "A lista de reprodução está cheia",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "Ajustes de texturas",

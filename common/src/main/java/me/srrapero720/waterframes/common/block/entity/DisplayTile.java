@@ -28,7 +28,6 @@ import me.srrapero720.waterframes.common.util.BoxCorner;
 import me.srrapero720.waterframes.common.util.Facing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -349,6 +348,11 @@ public class DisplayTile extends BlockEntity {
         return new AABB(pos.getX() + 0.5 + minX, pos.getY() + 0.5 + minY, pos.getZ() + 0.5 + minZ, pos.getX() + 0.5 + maxX, pos.getY() + 0.5 + maxY, pos.getZ() + 0.5 + maxZ);
     }
 
+    // LOADER HOOK (FORGE IForgeBlockEntity): FRUSTUM CULLING BY THE PICTURE. A PLAIN METHOD WITHOUT THE LOADER
+    public AABB getRenderBoundingBox() {
+        return this.renderBounds();
+    }
+
     /** Pushes the data to disk and to every client watching the block. */
     public void setDirty() {
         if (this.level == null) return;
@@ -446,19 +450,19 @@ public class DisplayTile extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(final CompoundTag nbt, final HolderLookup.Provider registries) {
+    protected void saveAdditional(final CompoundTag nbt) {
         this.data.save(nbt, this);
-        super.saveAdditional(nbt, registries);
+        super.saveAdditional(nbt);
     }
 
     @Override
-    protected void loadAdditional(final CompoundTag nbt, final HolderLookup.Provider registries) {
+    public void load(final CompoundTag nbt) {
         final String before = this.data.getUrl() + '#' + this.data.getSource();
         this.data.load(nbt, this);
         // NEW MEDIA MEANS A NEW SESSION: A SNAPSHOT HEARD FOR THE OLD ONE MUST NOT START THE NEXT PLAYER. THE
         // SERVER SENDS THIS DATA BEFORE THE NEW CLOCK SPEAKS, SO WHAT ARRIVES AFTERWARDS IS THE RIGHT SNAPSHOT
         if (!before.equals(this.data.getUrl() + '#' + this.data.getSource())) this.pendingSync = null;
-        super.loadAdditional(nbt, registries);
+        super.load(nbt);
     }
 
     // DATA COPIED ONTO THE ITEM NEVER PASSED THE SAVE GATE: ONLY AN OPERATOR MAY PLACE A DISPLAY THAT BRINGS ITS OWN
@@ -470,8 +474,8 @@ public class DisplayTile extends BlockEntity {
     // THE WHOLE DATA TRAVELS TO THE CLIENT, WHICH ONLY LOADS IT: A RENDER-ONLY LEVEL (CREATE CONTRAPTIONS)
     // CANNOT TAKE A DIRTY MARK, AND A CLIENT HAS NOTHING TO BROADCAST
     @Override
-    public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
-        return super.saveWithFullMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return super.saveWithFullMetadata();
     }
 
     @Override

@@ -1,6 +1,7 @@
 package me.srrapero720.waterui.widget;
 
 import me.srrapero720.waterui.theme.Icon;
+import net.minecraft.util.Mth;
 
 import java.util.function.IntConsumer;
 
@@ -31,7 +32,7 @@ public class StateButton extends Button {
     }
 
     public StateButton state(int state) {
-        this.state = states.length == 0 ? 0 : Math.clamp(state, 0, states.length - 1);
+        this.state = states.length == 0 ? 0 : Mth.clamp(state, 0, states.length - 1);
         return this;
     }
 

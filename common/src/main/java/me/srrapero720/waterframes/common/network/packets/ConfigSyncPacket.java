@@ -1,10 +1,7 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import me.srrapero720.waterframes.common.network.Payload;
+import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,13 +10,17 @@ import java.util.Map;
  * The server config values, keyed by config id. A player gets them when it joins, so every screen judges
  * limits and permissions the way the server does.
  */
-public record ConfigSyncPacket(Map<String, String> values) implements CustomPacketPayload {
-    public static final Type<ConfigSyncPacket> TYPE = DisplayNetwork.type("config_sync");
-    public static final StreamCodec<ByteBuf, ConfigSyncPacket> CODEC = ByteBufCodecs.map(HashMap::new, ByteBufCodecs.STRING_UTF8, ByteBufCodecs.STRING_UTF8)
-            .map(ConfigSyncPacket::new, packet -> new HashMap<>(packet.values()));
+public record ConfigSyncPacket(Map<String, String> values) implements Payload {
+    // THE MAP IS SIZED BY THE COUNT THE SERVER CLAIMS: A FORGED ONE MUST NOT RESERVE MEMORY FOR ENTRIES THAT NEVER COME
+    private static final int MAX_RESERVED_SIZE = 64;
+
+    /** Reads the packet off the wire. */
+    public ConfigSyncPacket(final FriendlyByteBuf buffer) {
+        this(buffer.<String, String, Map<String, String>>readMap(count -> new HashMap<>(Math.min(count, MAX_RESERVED_SIZE)), FriendlyByteBuf::readUtf, FriendlyByteBuf::readUtf));
+    }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeMap(this.values, FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeUtf);
     }
 }

@@ -43,7 +43,7 @@ public final class UIAtlases {
         String path = colon >= 0 ? ref.substring(colon + 1) : ref;
         ResourceLocation base;
         try {
-            base = ResourceLocation.fromNamespaceAndPath(ns, "textures/" + path);
+            base = new ResourceLocation(ns, "textures/" + path);
         } catch (RuntimeException e) {
             throw new UIFormatException(null, -1, "invalid atlas path '" + ref + "'");
         }

@@ -29,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public class DisplaySound extends AbstractTickableSoundInstance {
     // MINECRAFT NEVER PULLS PCM FROM THIS: BUFFERS BELONG TO WATERMEDIA. IT ONLY EXISTS SO THE
-    // ENGINE WALKS ITS STREAMING PATH (NEOFORGE FIRES PlayStreamingSourceEvent THERE) ON THE REAL SOURCE
+    // ENGINE WALKS ITS STREAMING PATH (FORGE FIRES PlayStreamingSourceEvent THERE) ON THE REAL SOURCE
     private static final AudioStream EMPTY_STREAM = new AudioStream() {
         private final AudioFormat format = new AudioFormat(44100, 16, 1, true, false);
         @Override public AudioFormat getFormat() { return this.format; }
@@ -96,7 +96,7 @@ public class DisplaySound extends AbstractTickableSoundInstance {
         return sound;
     }
 
-    // LOADER HOOKS: THE ENGINE ASKS FOR THE STREAM THROUGH A LOADER EXTENSION, NEOFORGE'S getStream OR FABRIC'S
+    // LOADER HOOKS: THE ENGINE ASKS FOR THE STREAM THROUGH A LOADER EXTENSION, FORGE'S getStream OR FABRIC'S
     // getAudioStream; EACH BINDS ON ITS OWN LOADER AND STAYS A PLAIN METHOD ON THE OTHER
     public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
         return this.stream;

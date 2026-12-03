@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import me.srrapero720.waterframes.common.util.Axis;
@@ -31,7 +30,7 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayTile> {
     public DisplayRenderer(BlockEntityRendererProvider.Context context) {}
 
     // THE PICTURE OUTGROWS ITS BLOCK (BIG FRAMES, PROJECTIONS): VANILLA WOULD CULL IT WITH THE BLOCK'S SECTION, SO IT
-    // RENDERS FROM THE GLOBAL LIST. ONE QUAD IS CHEAP, AND NEOFORGE STILL FRUSTUM-CULLS IT BY getRenderBoundingBox
+    // RENDERS FROM THE GLOBAL LIST. ONE QUAD IS CHEAP, AND FORGE STILL FRUSTUM-CULLS IT BY THE TILE'S getRenderBoundingBox
     @Override
     public boolean shouldRenderOffScreen(DisplayTile tile) {
         return true;
@@ -42,11 +41,6 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayTile> {
         // MEASURED FROM WHERE THE PICTURE ENDS UP, WHICH FOR A PROJECTOR IS AWAY FROM THE BLOCK
         final Vec3 anchor = Vec3.atCenterOf(tile.getBlockPos()).add(Vec3.atLowerCornerOf(tile.getDirection().getNormal()).scale(tile.data.projectionDistance));
         return anchor.closerThan(cameraPos, tile.data.renderDistance);
-    }
-
-    // LOADER HOOK (NEOFORGE IBlockEntityRendererExtension): FRUSTUM CULLING BY THE PICTURE. A PLAIN METHOD ON FABRIC
-    public AABB getRenderBoundingBox(DisplayTile tile) {
-        return tile.renderBounds();
     }
 
     @Override
@@ -105,12 +99,13 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayTile> {
 
     private void vertex(PoseStack pose, VertexConsumer builder, AlignedBox box, BoxFace boxface, BoxCorner corner,
                         int nx, int ny, int nz, boolean flipX, boolean flipY, int brightness, int alpha) {
-        builder.addVertex(pose.last().pose(), box.edge(corner.x), box.edge(corner.y), box.edge(corner.z))
-                .setColor(brightness, brightness, brightness, alpha)
-                .setUv(corner.faces(boxface.texU) != flipX ? 1f : 0f, corner.faces(boxface.texV) != flipY ? 1f : 0f)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(pose.last(), nx, ny, nz);
+        builder.vertex(pose.last().pose(), box.edge(corner.x), box.edge(corner.y), box.edge(corner.z))
+                .color(brightness, brightness, brightness, alpha)
+                .uv(corner.faces(boxface.texU) != flipX ? 1f : 0f, corner.faces(boxface.texV) != flipY ? 1f : 0f)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT)
+                .normal(pose.last().normal(), nx, ny, nz)
+                .endVertex();
     }
 
     private AlignedBox getLoadingBox(DisplayTile tile, AlignedBox parent, Facing facing) {

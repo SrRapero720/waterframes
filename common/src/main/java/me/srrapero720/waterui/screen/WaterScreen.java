@@ -522,7 +522,7 @@ public abstract class WaterScreen extends Screen implements UIHost {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         if (popup != null && popup.scrollPopup(mouseX, mouseY, scrollY)) return true;
         if (dialogs.isEmpty()) {
             for (int i = outside.size() - 1; i >= 0; i--) {

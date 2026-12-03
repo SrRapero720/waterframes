@@ -76,6 +76,7 @@
     "waterframes.gui.url.tooltip.no_permission": "你无权在此保存媒体",
     "waterframes.gui.url.tooltip.invalid_url": "警告：无效 URL",
     "waterframes.gui.url.tooltip.local_path": "只有管理员可以使用本地文件或此类链接",
+    "waterframes.gui.source.full": "播放列表已满",
 
     "waterframes.gui.label.url": "URL",
     "waterframes.gui.label.texture_settings": "纹理设置",

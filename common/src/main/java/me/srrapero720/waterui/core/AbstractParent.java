@@ -2,6 +2,7 @@ package me.srrapero720.waterui.core;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.apache.logging.log4j.Marker;
 import org.apache.logging.log4j.MarkerManager;
 
@@ -159,7 +160,7 @@ public abstract class AbstractParent extends Element {
     /** Moves an attached child to {@code index} without detaching it, so capture and state survive. */
     public void reorder(Element child, int index) {
         if (!children.remove(child)) return;
-        this.children.add(Math.clamp(index, 0, children.size()), child);
+        this.children.add(Mth.clamp(index, 0, children.size()), child);
         this.dirty();
     }
 

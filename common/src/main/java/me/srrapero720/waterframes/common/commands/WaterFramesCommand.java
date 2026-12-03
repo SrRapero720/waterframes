@@ -23,12 +23,12 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -204,12 +204,12 @@ public class WaterFramesCommand {
         );
 
         DEFAULT_INPUTS = new ItemInput[] {
-                new ItemInput(Holder.direct(WaterFrames.REMOTE_ITEM.get()), DataComponentPatch.builder().build()),
-                new ItemInput(Holder.direct(WaterFrames.FRAME_ITEM.get()), DataComponentPatch.builder().build()),
-                new ItemInput(Holder.direct(WaterFrames.PROJECTOR_ITEM.get()), DataComponentPatch.builder().build()),
-                new ItemInput(Holder.direct(WaterFrames.TV_ITEM.get()), DataComponentPatch.builder().build()),
-                new ItemInput(Holder.direct(WaterFrames.BIG_TV_ITEM.get()), DataComponentPatch.builder().build()),
-                new ItemInput(Holder.direct(WaterFrames.TV_BOX_ITEM.get()), DataComponentPatch.builder().build()),
+                new ItemInput(Holder.direct(WaterFrames.REMOTE_ITEM.get()), null),
+                new ItemInput(Holder.direct(WaterFrames.FRAME_ITEM.get()), null),
+                new ItemInput(Holder.direct(WaterFrames.PROJECTOR_ITEM.get()), null),
+                new ItemInput(Holder.direct(WaterFrames.TV_ITEM.get()), null),
+                new ItemInput(Holder.direct(WaterFrames.BIG_TV_ITEM.get()), null),
+                new ItemInput(Holder.direct(WaterFrames.TV_BOX_ITEM.get()), null),
         };
 
         dispatcher.register(waterframes);
@@ -435,7 +435,7 @@ public class WaterFramesCommand {
 
         if (volume != -1) tile.data.volume = WaterFramesConfig.maxVol(volume);
         if (max != -1) tile.data.maxVolumeDistance = WaterFramesConfig.maxVolDis(max);
-        if (min != -1) tile.data.minVolumeDistance = Math.clamp(min, 0, tile.data.maxVolumeDistance);
+        if (min != -1) tile.data.minVolumeDistance = Mth.clamp(min, 0, tile.data.maxVolumeDistance);
 
         tile.setDirty();
         source.sendSuccess(msgSuccess("waterframes.commands.edit.volume.success"), true);

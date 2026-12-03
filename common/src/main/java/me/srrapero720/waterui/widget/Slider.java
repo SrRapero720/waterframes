@@ -7,6 +7,7 @@ import me.srrapero720.waterui.theme.Icon;
 import me.srrapero720.waterui.theme.Face;
 import me.srrapero720.waterui.theme.SliderTheme;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.function.DoubleConsumer;
@@ -47,7 +48,7 @@ public class Slider extends Element {
         this.padding(0);
         this.min = min;
         this.max = max;
-        this.value = Math.clamp(value, min, max);
+        this.value = Mth.clamp(value, min, max);
         this.format = format;
     }
 
@@ -150,14 +151,14 @@ public class Slider extends Element {
     }
 
     private double clamp(double raw) {
-        double clamped = Math.clamp(raw, min, max);
+        double clamped = Mth.clamp(raw, min, max);
         // SNAPPING CAN OVERSHOOT WHEN THE RANGE EDGE IS NOT ON THE STEP GRID, SO CLAMP AGAIN
-        return step > 0 ? Math.clamp(Math.round(clamped / step) * step, min, max) : clamped;
+        return step > 0 ? Mth.clamp(Math.round(clamped / step) * step, min, max) : clamped;
     }
 
     private double percent() {
         double span = max - min;
-        return span <= 0 ? 0 : Math.clamp((value - min) / span, 0d, 1d);
+        return span <= 0 ? 0 : Mth.clamp((value - min) / span, 0d, 1d);
     }
 
     @Override
@@ -278,7 +279,7 @@ public class Slider extends Element {
         int knob = theme().slider().knobWidth();
         int span = contentWidth() - knob;
         if (span <= 0) return;
-        double ratio = Math.clamp((mouseX - contentX() - knob / 2d) / span, 0d, 1d);
+        double ratio = Mth.clamp((mouseX - contentX() - knob / 2d) / span, 0d, 1d);
         double next = this.clamp(min + ratio * (max - min));
         if (next == value) return;
         this.value = next;

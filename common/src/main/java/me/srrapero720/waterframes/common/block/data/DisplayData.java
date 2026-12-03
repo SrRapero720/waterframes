@@ -10,9 +10,11 @@ import me.srrapero720.waterframes.common.block.data.types.PositionVertical;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Vector2f;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -68,9 +70,10 @@ public class DisplayData {
 
     public static final short V = 2;
 
-    // A PLAYLIST FROM THE WIRE IS CAPPED BEFORE IT IS PARSED: A HUGE ONE WOULD STALL THE SERVER TICK
+    // A PLAYLIST IS CAPPED BEFORE IT TRAVELS: A HUGE ONE WOULD STALL THE SERVER TICK, AND THIS MINECRAFT
+    // VERSION DISCONNECTS A CLIENT WHOSE PACKET PASSES 32767 BYTES, SO THE TEXT OF THE LIST STAYS WELL UNDER THAT
     public static final int MAX_PLAYLIST = 128;
-    public static final int MAX_PLAYLIST_BYTES = 64 * 1_024;
+    public static final int MAX_PLAYLIST_BYTES = 30_000;
     // PLAYBACK RATE BOUNDS: WATERMEDIA TAKES (0, 4], THE LOW END STAYS LISTENABLE
     public static final float MIN_SPEED = 0.25f;
     public static final float MAX_SPEED = 4f;
@@ -169,7 +172,7 @@ public class DisplayData {
     /** The entry on air, or null when there is no playlist and the single url is all there is. */
     public Entry entry() {
         if (this.playlist.isEmpty()) return null;
-        return this.playlist.get(Math.clamp(this.entryIndex, 0, this.playlist.size() - 1));
+        return this.playlist.get(Mth.clamp(this.entryIndex, 0, this.playlist.size() - 1));
     }
 
     /**
@@ -475,9 +478,9 @@ public class DisplayData {
      */
     public static void syncList(final DisplayTile tile, final Player player, final CompoundTag tag) {
         final String lines = tag.getString(URL_LIST);
-        final List<Entry> received = lines.length() > MAX_PLAYLIST_BYTES ? null : decomposePlaylist(lines);
+        final List<Entry> received = lines.getBytes(StandardCharsets.UTF_8).length > MAX_PLAYLIST_BYTES ? null : decomposePlaylist(lines);
         if (received == null || received.size() > MAX_PLAYLIST) {
-            reject(tile, player, "");
+            reject(tile, player, "waterframes.gui.source.full");
             return;
         }
         String rejected = received.isEmpty() && !WaterFramesConfig.canSave(player, "") ? "" : null;
@@ -485,7 +488,7 @@ public class DisplayData {
             if (rejected == null && !WaterFramesConfig.canSave(player, entry.url())) rejected = entry.url();
         }
         if (rejected != null) {
-            reject(tile, player, rejected);
+            reject(tile, player, refusal(rejected));
             return;
         }
 
@@ -498,7 +501,7 @@ public class DisplayData {
         }
 
         tile.data.playlist = playlist;
-        tile.data.entryIndex = Math.clamp(tag.getInt(URL_INDEX), 0, Math.max(0, playlist.size() - 1));
+        tile.data.entryIndex = Mth.clamp(tag.getInt(URL_INDEX), 0, Math.max(0, playlist.size() - 1));
         final Entry entry = tile.data.entry();
         tile.data.url = entry != null ? entry.url() : null;
         tile.data.uuid = entry == null ? Util.NIL_UUID : entry.owner() != null ? entry.owner() : player.getUUID();
@@ -508,9 +511,21 @@ public class DisplayData {
     /** Playlist tag for {@code DataListSyncPacket}; the list always travels whole. */
     public static CompoundTag listTag(List<Entry> playlist, int index) {
         CompoundTag nbt = new CompoundTag();
-        nbt.putString(URL_LIST, composePlaylist(playlist));
+        nbt.putString(URL_LIST, wire(playlist));
         nbt.putInt(URL_INDEX, index);
         return nbt;
+    }
+
+    /** Returns whether a playlist fits the wire: at most {@link #MAX_PLAYLIST} entries within {@link #MAX_PLAYLIST_BYTES} of text. */
+    public static boolean fits(final List<Entry> playlist) {
+        return playlist.size() <= MAX_PLAYLIST && wire(playlist).getBytes(StandardCharsets.UTF_8).length <= MAX_PLAYLIST_BYTES;
+    }
+
+    // THE LIST AS IT TRAVELS: THE OWNERS STAY HOME, THE SERVER NEVER TAKES THEM FROM THE WIRE AND THEY ONLY FATTEN THE PACKET
+    private static String wire(final List<Entry> playlist) {
+        final List<Entry> bare = new ArrayList<>(playlist.size());
+        for (final Entry entry: playlist) bare.add(new Entry(entry.url(), entry.source(), null));
+        return composePlaylist(bare);
     }
 
     /**
@@ -522,7 +537,7 @@ public class DisplayData {
         // THE PERMISSION GATE CHECKS THE INCOMING URL, OR THE ONE ON AIR WHEN THE PATCH HAS NONE
         String gate = nbt.contains(URL) ? nbt.getString(URL) : data.getUrl();
         if (!WaterFramesConfig.canSave(player, gate == null ? "" : gate)) {
-            reject(tile, player, gate == null ? "" : gate);
+            reject(tile, player, refusal(gate == null ? "" : gate));
             return;
         }
 
@@ -548,15 +563,15 @@ public class DisplayData {
 
         if (nbt.contains(FLIP_X)) data.flipX = nbt.getBoolean(FLIP_X);
         if (nbt.contains(FLIP_Y)) data.flipY = nbt.getBoolean(FLIP_Y);
-        if (nbt.contains(ALPHA)) data.alpha = Math.clamp(nbt.getInt(ALPHA), 0, 255);
-        if (nbt.contains(BRIGHTNESS)) data.brightness = Math.clamp(nbt.getInt(BRIGHTNESS), 0, 255);
+        if (nbt.contains(ALPHA)) data.alpha = Mth.clamp(nbt.getInt(ALPHA), 0, 255);
+        if (nbt.contains(BRIGHTNESS)) data.brightness = Mth.clamp(nbt.getInt(BRIGHTNESS), 0, 255);
         if (nbt.contains(RENDER_DISTANCE)) data.renderDistance = WaterFramesConfig.maxRenDis(nbt.getInt(RENDER_DISTANCE));
 
         if (nbt.contains(VOLUME)) data.volume = WaterFramesConfig.maxVol(nbt.getInt(VOLUME));
         if (nbt.contains(VOL_RANGE_MAX) || nbt.contains(VOL_RANGE_MIN)) {
             if (nbt.contains(VOL_RANGE_MAX)) data.maxVolumeDistance = WaterFramesConfig.maxVolDis(nbt.getInt(VOL_RANGE_MAX));
             if (nbt.contains(VOL_RANGE_MIN)) data.minVolumeDistance = nbt.getInt(VOL_RANGE_MIN);
-            data.minVolumeDistance = Math.clamp(data.minVolumeDistance, 0, Math.max(0, data.maxVolumeDistance));
+            data.minVolumeDistance = Mth.clamp(data.minVolumeDistance, 0, Math.max(0, data.maxVolumeDistance));
         }
 
         if (nbt.contains(SPEED)) data.speed = speed(nbt.getFloat(SPEED));
@@ -575,20 +590,24 @@ public class DisplayData {
 
     // A REFUSED WRITE IS ANSWERED, NOT SWALLOWED: THE SENDER HEARS WHY AND GETS THE AUTHORITATIVE DATA
     // BACK, SO ITS SCREEN SNAPS OUT OF THE OPTIMISTIC STATE IT SHOWED WHILE THE PACKET TRAVELLED
-    private static void reject(final DisplayTile tile, final Player player, final String url) {
-        final String key = url.isEmpty() || WaterFrames.isLink(url) ? "waterframes.gui.url.tooltip.no_permission" : "waterframes.gui.url.tooltip.local_path";
+    private static void reject(final DisplayTile tile, final Player player, final String key) {
         player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
         tile.setDirty();
     }
 
+    // WHY A TEXT WAS REFUSED: A LINK LACKS THE PERMISSION, ANYTHING ELSE IS MEDIA ONLY ADMINS MAY SET
+    private static String refusal(final String url) {
+        return url.isEmpty() || WaterFrames.isLink(url) ? "waterframes.gui.url.tooltip.no_permission" : "waterframes.gui.url.tooltip.local_path";
+    }
+
     // A HOSTILE PACKET CAN CARRY ANY ORDINAL, SO EVERY ENUM READ GOES THROUGH THIS CLAMP
     private static <T> T enumOf(T[] values, int ordinal) {
-        return values[Math.clamp(ordinal, 0, values.length - 1)];
+        return values[Mth.clamp(ordinal, 0, values.length - 1)];
     }
 
     /** Playback rate clamped into the supported range; anything not finite falls back to normal speed. */
     public static float speed(final float value) {
-        return Float.isFinite(value) ? Math.clamp(value, MIN_SPEED, MAX_SPEED) : 1f;
+        return Float.isFinite(value) ? Mth.clamp(value, MIN_SPEED, MAX_SPEED) : 1f;
     }
 
     public static Patch patch(DisplayTile tile) {

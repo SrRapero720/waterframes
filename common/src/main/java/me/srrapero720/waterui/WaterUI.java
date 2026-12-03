@@ -18,7 +18,7 @@ public final class WaterUI {
     private WaterUI() {}
 
     public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(ID, path);
+        return new ResourceLocation(ID, path);
     }
 
     /** Registers the built-in element catalog so {@code .ui} documents inflate. Idempotent. */

@@ -1,22 +1,19 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.ControlPacket;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 
 public record PreviousPacket(BlockPos pos) implements ControlPacket {
-    public static final Type<PreviousPacket> TYPE = DisplayNetwork.type("previous");
-    public static final StreamCodec<ByteBuf, PreviousPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, PreviousPacket::pos,
-            PreviousPacket::new);
+    /** Reads the packet off the wire. */
+    public PreviousPacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos());
+    }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
     }
 
     @Override

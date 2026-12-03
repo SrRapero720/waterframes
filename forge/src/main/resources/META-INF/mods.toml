@@ -13,7 +13,6 @@ license="$modlicense"
 	credits="$modcredits"
 	authors="$modauthor"
 	logoFile="pack.png"
-	side="BOTH"
 	description='''$moddesc'''
 
 [[mods]]
@@ -21,51 +20,54 @@ license="$modlicense"
 	version="$wateruiversion"
 	displayName="$wateruiname"
 	displayTest="IGNORE_ALL_VERSION"
-	side="CLIENT"
 	logoFile="pack.png"
 	description='''$wateruidesc'''
 
-[[accessTransformers]]
-	file="META-INF/accesstransformer.cfg"
-
 [[dependencies.$modid]]
-	modId="neoforge"
-	type="required"
-	versionRange="$neoforgerange"
+	modId="forge"
+	mandatory=true
+	versionRange="$forgerange"
 	ordering="NONE"
 	side="BOTH"
 
 [[dependencies.$modid]]
 	modId="minecraft"
-	type="required"
+	mandatory=true
 	versionRange="$minecraftrange"
 	ordering="NONE"
 	side="BOTH"
 
 [[dependencies.$modid]]
 	modId="watermedia"
-	type="required"
+	mandatory=true
 	ordering="AFTER"
 	side="BOTH"
 	versionRange="$watermediarange"
 
 [[dependencies.$modid]]
 	modId="$wateruimodid"
-	type="required"
+	mandatory=true
 	ordering="AFTER"
 	side="CLIENT"
 	versionRange="$wateruirange"
 
 [[dependencies.$wateruimodid]]
-	modId="neoforge"
-	type="required"
-	versionRange="$neoforgerange"
+	modId="forge"
+	mandatory=true
+	versionRange="$forgerange"
+	ordering="NONE"
+	side="CLIENT"
+
+[[dependencies.$wateruimodid]]
+	modId="minecraft"
+	mandatory=true
+	versionRange="$minecraftrange"
 	ordering="NONE"
 	side="CLIENT"
 
 [[dependencies.$wateruimodid]]
 	modId="watermedia"
-	type="required"
+	mandatory=true
 	ordering="AFTER"
 	side="CLIENT"
 	versionRange="$watermediarange"

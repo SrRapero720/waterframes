@@ -36,7 +36,7 @@ public class RemoteControl extends Item {
 
     /** Whether the stack is a remote bound to that block of that level. */
     public static boolean bound(final ItemStack stack, final Level level, final BlockPos pos) {
-        final RemoteData data = stack.get(WaterFrames.REMOTE_DATA.get());
+        final RemoteData data = RemoteData.read(stack);
         return data != null && data.matches(level, pos);
     }
 
@@ -50,14 +50,14 @@ public class RemoteControl extends Item {
             return InteractionResultHolder.fail(stack);
         }
 
-        final RemoteData data = stack.get(WaterFrames.REMOTE_DATA.get());
+        final RemoteData data = RemoteData.read(stack);
         if (data == null) {
             feedback(player, "waterframes.remote.bound.failed", ChatFormatting.RED, 0.75f);
             return InteractionResultHolder.pass(stack);
         }
 
         if (player.isCrouching()) {
-            stack.set(WaterFrames.REMOTE_DATA.get(), null);
+            RemoteData.clear(stack);
             feedback(player, "waterframes.remote.unbound.success", ChatFormatting.AQUA, 1.25f);
             return InteractionResultHolder.success(stack);
         }
@@ -74,7 +74,7 @@ public class RemoteControl extends Item {
         }
 
         // THE DISPLAY IS GONE OR LIVES IN ANOTHER DIMENSION: THE BINDING IS WORTHLESS, DROP IT
-        stack.set(WaterFrames.REMOTE_DATA.get(), null);
+        RemoteData.clear(stack);
         feedback(player, "waterframes.remote.display.failed", ChatFormatting.RED, 0.75f);
         return InteractionResultHolder.fail(stack);
     }
@@ -83,7 +83,7 @@ public class RemoteControl extends Item {
     public InteractionResult useOn(final UseOnContext context) {
         final Player player = context.getPlayer();
         final ItemStack stack = context.getItemInHand();
-        if (player == null || context.getHand() == InteractionHand.OFF_HAND || stack.has(WaterFrames.REMOTE_DATA.get()) || !player.isCrouching())
+        if (player == null || context.getHand() == InteractionHand.OFF_HAND || RemoteData.read(stack) != null || !player.isCrouching())
             return InteractionResult.PASS;
 
         if (!WaterFramesConfig.canBindRemote(player)) {
@@ -94,7 +94,7 @@ public class RemoteControl extends Item {
         final Level level = context.getLevel();
         final BlockPos pos = context.getClickedPos();
         if (level.getBlockEntity(pos) instanceof DisplayTile) {
-            stack.set(WaterFrames.REMOTE_DATA.get(), new RemoteData(level, pos));
+            new RemoteData(level, pos).write(stack);
             feedback(player, "waterframes.remote.bound.success", ChatFormatting.AQUA, 1.25f);
             return InteractionResult.SUCCESS;
         }
@@ -113,15 +113,15 @@ public class RemoteControl extends Item {
     }
 
     @Override
-    public void appendHoverText(final ItemStack stack, final TooltipContext context, final List<Component> tooltip, final TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
+    public void appendHoverText(final ItemStack stack, final Level level, final List<Component> tooltip, final TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
         // KEYBIND COMPONENTS RESOLVE ON THE CLIENT AT RENDER TIME, SO TOOLTIPS STAY SERVER-SAFE
         tooltip.add(Component.translatable("waterframes.remote.description.1", Component.keybind("key.sneak"), Component.keybind("key.use")));
     }
 
     @Override
     public boolean isFoil(final ItemStack stack) {
-        return stack.has(WaterFrames.REMOTE_DATA.get());
+        return RemoteData.read(stack) != null;
     }
 
     @Override
@@ -129,7 +129,7 @@ public class RemoteControl extends Item {
         return false;
     }
 
-    // LOADER HOOK (NEOFORGE IItemExtension): A SWING OF THE REMOTE DROPS A RAISED SHIELD. A PLAIN METHOD ON FABRIC
+    // LOADER HOOK (FORGE IForgeItem): A SWING OF THE REMOTE DROPS A RAISED SHIELD. A PLAIN METHOD WITHOUT THE LOADER
     public boolean canDisableShield(final ItemStack stack, final ItemStack shield, final LivingEntity entity, final LivingEntity attacker) {
         return true;
     }

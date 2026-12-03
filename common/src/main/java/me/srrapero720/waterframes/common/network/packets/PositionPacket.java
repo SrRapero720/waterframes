@@ -1,32 +1,28 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
 import me.srrapero720.waterframes.common.block.data.types.PositionHorizontal;
 import me.srrapero720.waterframes.common.block.data.types.PositionVertical;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.ControlPacket;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 
 /** Ordinals travel on the wire; -1 means "leave this axis untouched". */
 public record PositionPacket(BlockPos pos, int horizontal, int vertical) implements ControlPacket {
-    public static final Type<PositionPacket> TYPE = DisplayNetwork.type("position");
-    public static final StreamCodec<ByteBuf, PositionPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, PositionPacket::pos,
-            ByteBufCodecs.VAR_INT, PositionPacket::horizontal,
-            ByteBufCodecs.VAR_INT, PositionPacket::vertical,
-            PositionPacket::new);
-
     public PositionPacket(BlockPos pos, PositionHorizontal horizontal, PositionVertical vertical) {
         this(pos, horizontal == null ? -1 : horizontal.ordinal(), vertical == null ? -1 : vertical.ordinal());
     }
 
+    /** Reads the packet off the wire. */
+    public PositionPacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos(), buffer.readVarInt(), buffer.readVarInt());
+    }
+
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
+        buffer.writeVarInt(this.horizontal);
+        buffer.writeVarInt(this.vertical);
     }
 
     @Override

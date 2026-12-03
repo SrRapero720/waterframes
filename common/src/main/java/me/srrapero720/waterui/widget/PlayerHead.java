@@ -51,7 +51,7 @@ public class PlayerHead extends Element {
     protected void draw(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         PlayerInfo info = this.info();
         // PLAIN STEVE WHEN NOBODY IS BEHIND IT, NOT THE UUID DEPENDENT DEFAULT THAT MAY GIVE ALEX
-        ResourceLocation skin = info != null ? info.getSkin().texture() : DefaultPlayerSkin.getDefaultTexture();
+        ResourceLocation skin = info != null ? info.getSkinLocation() : DefaultPlayerSkin.getDefaultSkin();
         // THE FACE RENDERER TAKES ONE SIDE, SO THE SMALLER ONE KEEPS IT INSIDE THE BOX
         int size = Math.min(contentWidth(), contentHeight());
         PlayerFaceRenderer.draw(graphics, skin, contentX() + (contentWidth() - size) / 2,

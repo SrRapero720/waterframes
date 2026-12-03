@@ -88,8 +88,8 @@ public class Panel extends ParentLinear {
             try {
                 int colon = key.indexOf(':');
                 id = colon >= 0
-                        ? ResourceLocation.fromNamespaceAndPath(key.substring(0, colon), key.substring(colon + 1))
-                        : ResourceLocation.fromNamespaceAndPath(namespace, key);
+                        ? new ResourceLocation(key.substring(0, colon), key.substring(colon + 1))
+                        : new ResourceLocation(namespace, key);
             } catch (RuntimeException e) {
                 LOGGER.error(IT, "[{}] registered element event has an invalid id '{}'", name, key);
                 continue;

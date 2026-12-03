@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import org.apache.logging.log4j.Marker;
@@ -171,8 +172,7 @@ public final class WaterFramesConfig {
             @Spec.Field
             @Comment({
                     "Enables Permission API integration",
-                    "NeoForge provides its own permissions API compatible with permissions mods like Luckperms or FTB Ranks",
-                    "Fabric has none: there every node falls back to the vanilla operator level",
+                    "Forge provides its own permissions API compatible with permissions mods like Luckperms or FTB Ranks",
                     "This config enables integrations and ignores all below settings"
             })
             public boolean usePermissionsAPI = false;
@@ -289,21 +289,21 @@ public final class WaterFramesConfig {
     public static float maxWidth() { return (float) Server.rendering.maxWidth; }
     public static float maxHeight() { return (float) Server.rendering.maxHeight; }
     // EVERY CLAMP ALSO REFUSES NaN, INFINITIES AND NEGATIVES: A FORGED VALUE MUST NEVER MAKE A DISPLAY VANISH
-    public static float maxWidth(float width) { return Float.isFinite(width) ? Math.clamp(width, 0.1f, maxWidth()) : maxWidth(); }
-    public static float maxHeight(float height) { return Float.isFinite(height) ? Math.clamp(height, 0.1f, maxHeight()) : maxHeight(); }
+    public static float maxWidth(float width) { return Float.isFinite(width) ? Mth.clamp(width, 0.1f, maxWidth()) : maxWidth(); }
+    public static float maxHeight(float height) { return Float.isFinite(height) ? Mth.clamp(height, 0.1f, maxHeight()) : maxHeight(); }
 
     public static int maxRenDis() { return Server.rendering.maxRenderDistance; }
-    public static int maxRenDis(int value) { return Math.clamp(value, 0, maxRenDis()); }
+    public static int maxRenDis(int value) { return Mth.clamp(value, 0, maxRenDis()); }
 
     public static float maxProjDis() { return (float) Server.rendering.maxProjectionDistance; }
-    public static float maxProjDis(float value) { return Float.isFinite(value) ? Math.clamp(value, 0f, maxProjDis()) : maxProjDis(); }
+    public static float maxProjDis(float value) { return Float.isFinite(value) ? Mth.clamp(value, 0f, maxProjDis()) : maxProjDis(); }
 
     public static boolean keepsRendering() { return Client.overrideConfig.enable ? Client.overrideConfig.keepRendering : Server.rendering.keepRendering; }
     public static boolean useLightOnPlay() { return Server.behavior.lightOnPlay; }
     public static boolean forceLightOnPlay() { return Server.behavior.forceLightOnPlay; }
 
     public static int maxVolDis() { return Server.multimedia.maxVolumeDistance; }
-    public static int maxVolDis(int value) { return Math.clamp(value, 0, maxVolDis()); }
+    public static int maxVolDis(int value) { return Mth.clamp(value, 0, maxVolDis()); }
     public static boolean useMasterVolume() { return Server.multimedia.masterVolume; }
     public static boolean soundIntegration() { return Client.soundEngineIntegration; }
     public static boolean spatialAudio() { return Client.spatialAudio; }
@@ -345,7 +345,7 @@ public final class WaterFramesConfig {
      */
     public static boolean canControl(final ServerPlayer player, final DisplayTile tile) {
         // REMOTE RANGE OR ARM REACH, WHICHEVER IS LONGER: A SHORT REMOTE RANGE MUST NOT REFUSE A HAND ON THE BLOCK
-        final double reach = Math.max(maxRcDis(), player.blockInteractionRange() + 3);
+        final double reach = Math.max(maxRcDis(), Platform.INSTANCE.reach(player) + 3);
         if (tile.getLevel() != player.level() || WaterFrames.getDistance(tile, player.position()) >= reach) return false;
         if (canInteractBlock(player, tile.getDisplayBlock())) return true;
         final BlockPos pos = tile.getBlockPos();

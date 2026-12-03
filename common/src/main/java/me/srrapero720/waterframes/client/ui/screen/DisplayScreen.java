@@ -34,6 +34,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import org.watermedia.api.player.MRL;
@@ -529,6 +530,12 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         if (playlist.stream().anyMatch(entry::same)) return;
 
         this.playlist.add(entry);
+        // A LIST THAT NO LONGER FITS THE WIRE NEVER LEAVES: THE SERVER WOULD REFUSE IT, OR THE CONNECTION WOULD DROP ON ITS SIZE
+        if (!DisplayData.fits(this.playlist)) {
+            this.playlist.remove(entry);
+            if (player != null) player.displayClientMessage(Component.translatable("waterframes.gui.source.full").withStyle(ChatFormatting.RED), true);
+            return;
+        }
         this.refresh();
         this.flush();
     }
@@ -554,7 +561,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     // SWAPS THE MEDIA ON THE SPOT: THE TILE READS WHAT IT PLAYS FROM THE LIST INDEX, SO MOVING THE
     // INDEX DROPS THE RUNNING PLAYER AND HAS THE NEXT TICK OPEN ONE ON THE NEW SOURCE
     private void play(Entry target) {
-        if (!playlist.contains(target)) return;
+        if (!playlist.contains(target) || !DisplayData.fits(this.playlist)) return;
         this.active = target;
 
         // A GONE SOURCE WAS ONLY THE MARK OF WHAT WENT WRONG; PICKING A WORKING ONE CLEARS THEM ALL
@@ -625,10 +632,11 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
 
             SourceRow model = models.get(entry);
             int count = model == null ? 0 : model.sourceCount();
-            for (int source = count - 1; source > 0; source--) {
-                playlist.add(i + 1, new Entry(entry.url(), source, entry.owner()));
-                grown = true;
-            }
+            for (int source = count - 1; source > 0; source--) playlist.add(i + 1, new Entry(entry.url(), source, entry.owner()));
+            if (count <= 1) continue;
+            // A GALLERY THAT WOULD OUTGROW THE WIRE STAYS FOLDED ON ITS FIRST SOURCE
+            if (DisplayData.fits(this.playlist)) grown = true;
+            else this.playlist.subList(i + 1, i + count).clear();
         }
         if (grown) {
             this.refresh();
@@ -643,7 +651,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         int picked = active != null ? playlist.indexOf(active) : -1;
         if (picked != -1) return picked;
         int playing = playlist.indexOf(tile.data.entry());
-        return playing != -1 ? playing : Math.clamp(tile.data.entryIndex, 0, playlist.size() - 1);
+        return playing != -1 ? playing : Mth.clamp(tile.data.entryIndex, 0, playlist.size() - 1);
     }
 
     private String url() {
@@ -745,6 +753,11 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     private void flush() {
         if (tile.isRemoved() || !WaterFramesConfig.canSave(Minecraft.getInstance().player, this.url())) return;
         if (this.listChanged()) {
+            // THE GUARDS ABOVE KEEP THE LIST WITHIN THE WIRE; ONE THAT STILL DOES NOT FIT GOES BACK TO WHAT THE DISPLAY HOLDS
+            if (!DisplayData.fits(this.playlist)) {
+                this.adopt();
+                return;
+            }
             this.listSent = this.ticks;
             DisplayNetwork.sendServer(new DataListSyncPacket(tile.getBlockPos(), this.listNbt()));
         }
@@ -765,7 +778,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         if (volumeMin != null && volumeMax != null) patch.volumeRange(volumeMin.intValue(), volumeMax.intValue());
         if (speed != null) patch.speed((float) speed.value());
         // CLAMPED: A PACK DECLARING EXTRA StateButton ICONS MUST NOT INDEX PAST THE REAL ENUM
-        if (audioOffset != null) patch.audioPosition(AudioPosition.VALUES[Math.clamp(audioOffset.state(), 0, AudioPosition.VALUES.length - 1)]);
+        if (audioOffset != null) patch.audioPosition(AudioPosition.VALUES[Mth.clamp(audioOffset.state(), 0, AudioPosition.VALUES.length - 1)]);
         // PUTTING NEW MEDIA ON AIR SWITCHES THE DISPLAY ON; A KNOB TURN ON A SWITCHED OFF ONE LEAVES IT OFF
         String url = this.url();
         String current = tile.data.getUrl();

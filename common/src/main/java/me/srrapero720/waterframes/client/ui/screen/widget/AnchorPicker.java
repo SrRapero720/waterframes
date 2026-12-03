@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -147,8 +148,8 @@ public class AnchorPicker extends Element {
 
     private void pickCell(double mouseX, double mouseY) {
         float side = Math.max(1f, side());
-        int column = Math.clamp((int) ((mouseX - originX()) * 3 / side), 0, 2);
-        int row = Math.clamp((int) ((mouseY - originY()) * 3 / side), 0, 2);
+        int column = Mth.clamp((int) ((mouseX - originX()) * 3 / side), 0, 2);
+        int row = Mth.clamp((int) ((mouseY - originY()) * 3 / side), 0, 2);
         PositionHorizontal pickedX = switch (column) {
             case 0 -> PositionHorizontal.LEFT;
             case 1 -> PositionHorizontal.CENTER;

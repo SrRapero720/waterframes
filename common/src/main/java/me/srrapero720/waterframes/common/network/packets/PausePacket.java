@@ -1,28 +1,24 @@
 package me.srrapero720.waterframes.common.network.packets;
 
-import io.netty.buffer.ByteBuf;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.ControlPacket;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import org.watermedia.api.player.ServerMediaPlayer;
 
 /** Playback state of a display. A rewind is the stop button: it holds and goes back to zero. */
 public record PausePacket(BlockPos pos, boolean paused, boolean rewind) implements ControlPacket {
-    public static final Type<PausePacket> TYPE = DisplayNetwork.type("pause");
-    public static final StreamCodec<ByteBuf, PausePacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, PausePacket::pos,
-            ByteBufCodecs.BOOL, PausePacket::paused,
-            ByteBufCodecs.BOOL, PausePacket::rewind,
-            PausePacket::new);
+    /** Reads the packet off the wire. */
+    public PausePacket(final FriendlyByteBuf buffer) {
+        this(buffer.readBlockPos(), buffer.readBoolean(), buffer.readBoolean());
+    }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(final FriendlyByteBuf buffer) {
+        buffer.writeBlockPos(this.pos);
+        buffer.writeBoolean(this.paused);
+        buffer.writeBoolean(this.rewind);
     }
 
     @Override
