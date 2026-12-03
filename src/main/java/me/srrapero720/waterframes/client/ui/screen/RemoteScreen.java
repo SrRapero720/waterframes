@@ -37,7 +37,7 @@ public class RemoteScreen extends WaterScreen {
         this.registerUIEvent("arrowLeft", () -> tile.position(true, tile.data.getPosX().left(), null));
         this.registerUIEvent("arrowRight", () -> tile.position(true, tile.data.getPosX().right(), null));
         this.registerUIEvent("arrowCenter", () -> tile.position(true, PositionHorizontal.CENTER, PositionVertical.CENTER));
-        this.registerUIEvent("reload", this::reload);
+        this.registerUIEvent("reload", tile::reload);
         this.registerUIEvent("play", () -> tile.setPause(true, false));
         this.registerUIEvent("pause", () -> tile.setPause(true, true));
         this.registerUIEvent("stop", () -> tile.setStop(true));
@@ -45,9 +45,9 @@ public class RemoteScreen extends WaterScreen {
         this.registerUIEvent("volumeDown", () -> tile.volumeDown(true));
         this.registerUIEvent("channelUp", () -> tile.nextUrl(true));
         this.registerUIEvent("channelDown", () -> tile.prevUrl(true));
-        // SKIPPING IS A SESSION COMMAND: THE PLAYER FORWARDS IT TO THE SERVER CLOCK ON ITS OWN
-        this.registerUIEvent("rewind", () -> { if (tile.follower() != null) tile.follower().rewind(); });
-        this.registerUIEvent("fastForward", () -> { if (tile.follower() != null) tile.follower().forward(); });
+        // SKIPPING IS A SESSION COMMAND: IT TRAVELS TO THE SERVER CLOCK AND COMES BACK TO EVERY VIEWER
+        this.registerUIEvent("rewind", () -> tile.skip(true, -DisplayTile.SKIP_MS));
+        this.registerUIEvent("fastForward", () -> tile.skip(true, DisplayTile.SKIP_MS));
     }
 
     // SIGNAL BARS FADE WITH DISTANCE; OUT OF RANGE SHOWS THE DEAD ICON. THE ONE VAR WITH REAL
@@ -70,12 +70,6 @@ public class RemoteScreen extends WaterScreen {
     protected void build() {
         // PRIME THE TICKED BINDINGS SO THE FIRST FRAME SHOWS THE CORRECT ENABLED STATE
         this.tick();
-    }
-
-    private void reload() {
-        if (tile.mrl == null) return;
-        tile.mrl.reload();
-        tile.cleanDisplay();
     }
 
     @Override

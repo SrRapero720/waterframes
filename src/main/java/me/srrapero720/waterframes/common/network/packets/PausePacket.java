@@ -9,7 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import org.watermedia.api.media.players.ServerMediaPlayer;
+import org.watermedia.api.player.ServerMediaPlayer;
 
 /** Playback state of a display. A rewind is the stop button: it holds and goes back to zero. */
 public record PausePacket(BlockPos pos, boolean paused, boolean rewind) implements ControlPacket {
@@ -28,6 +28,8 @@ public record PausePacket(BlockPos pos, boolean paused, boolean rewind) implemen
     @Override
     public void apply(DisplayTile tile) {
         tile.data.paused = (DisplaysConfig.useMasterModeRedstone() && tile.isPowered()) || paused;
+        // A RESUME BY HAND ENDS THE REDSTONE PAUSE TOO; THE SIGNAL DROPPING LATER HAS NOTHING LEFT TO UNDO
+        if (!tile.data.paused) tile.data.redstonePaused = false;
 
         // ORDINARY PAUSING IS RECONCILED BY THE TILE EVERY TICK; ONLY THE TWO ENDS NEED SAYING,
         // BECAUSE A STOPPED OR FINISHED CLOCK REFUSES TO BE RESUMED AND HAS TO BE STARTED OVER
