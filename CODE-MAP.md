@@ -369,7 +369,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `modversion` against `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties` (only
   `forge` here). `subprojects {}` gives the module the toolchain and the repositories, each filtered to its groups:
   cursemaven (WaterVision) and JitPack (WaterMedia, its binaries and WaterConfig), plus Maven Central and `compileOnly`
-  WaterConfig + WaterVision. `configure(loaders)` adds `common/src/main/java` and `common/src/main/resources` as source
+  WaterConfig. `configure(loaders)` adds `common/src/main/java` and `common/src/main/resources` as source
   folders of `:forge` (there is no `common` project on this branch), expands the keys of `gradle.properties` as `$key`
   into `META-INF/mods.toml` and `pack.mcmeta`, sets the jar manifest + stub excludes and the store uploads (CurseForge
   `834607`, Modrinth `eBzFuVTM`). The Modrinth version number is the project `version`, `<LOADER>-mc<mc>-v<modversion>`,
@@ -380,7 +380,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
 - `forge/build.gradle`: Parchment through the mavenizer (`mappingschannel`, `mappingsversion`), the common AT, the runs,
-  Forge as `minecraft.dependency(...)`, WaterMedia `implementation` + binaries `runtimeOnly` (neither touches Minecraft,
+  Forge as `minecraft.dependency(...)`, WaterMedia `implementation` + binaries `runtimeOnly` and WaterVision `compileOnly` (none touches Minecraft,
   so no renaming). `jar` builds the named jar into `build/devlibs` with the `dev` classifier and the renamer task
   `reobfJar` turns it into the SRG one in `build/libs`, which is the file that publishes.
   ⚠ The runs set `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a

@@ -35,6 +35,8 @@ dependencies {
     modRuntimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
     // LOOM LEAVES THE WATERCONFIG NESTED IN WATERMEDIA PACKED IN DEV RUNS (FABRIC UNPACKS IT IN A REAL GAME)
     runtimeOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"
+    // THE NEOFORGE BUILD CARRIES NEOFORGE'S Dist ANNOTATIONS, WHICH JAVAC CANNOT RESOLVE HERE
+    modCompileOnly "curse.maven:watervision-1167473:$fabricwatervisionversion"
 }
 
 // FABRIC HAS NO USE FOR THE ACCESS TRANSFORMER OF THE SHARED RESOURCES

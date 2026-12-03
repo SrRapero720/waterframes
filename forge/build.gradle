@@ -37,6 +37,8 @@ dependencies {
     // NEITHER TOUCHES MINECRAFT CLASSES, SO THEY NEED NO RENAMING
     implementation "com.github.SrRapero720:watermedia:$watermediaversion"
     runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
+    // ONLY ITS MINECRAFT-FREE API IS CALLED, SO THE SRG JAR NEEDS NO RENAMING EITHER
+    compileOnly "curse.maven:watervision-1167473:$watervisionversion"
 }
 
 // TODO MOVE THE SOURCES TO THE ResourceLocation FACTORIES, FORGE 47.4 MARKS THE CONSTRUCTORS THEY USE FOR REMOVAL
