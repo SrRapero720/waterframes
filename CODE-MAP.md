@@ -13,7 +13,9 @@ Legend: ⚠ gotcha or hard rule, ↪ reuse pointer ("to do X use Y").
 
 Quick session notes, pending tasks and reminders (owner and agents).
 
-- (empty)
+- PENDING before the first tag release (2026-12-03): GitHub's default branch to `1.21.1`, the repository secrets
+  `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` (only `DISCORD_WEBHOOK`
+  exists), push `1.21.1` and merge it into `1.20.1` (still on the old `build-release.yml`).
 
 ## SCRAPPED IDEAS
 
@@ -79,27 +81,37 @@ Quick session notes, pending tasks and reminders (owner and agents).
   - Releases: bump on master (`modversion`, `versiontype`, `CHANGELOG.md`), merge it into every branch of
     `releasebranches` (`gradle.properties`), push the branches, then create the tag `<mcversion>-<modversion>` on master's
     bump commit and push it on its own (`git tag -m "<tag>" <tag>`, `git push origin <tag>`). The five workflows are
-    identical on every branch and come from the MDK template.
+    identical on every branch and come from the MDK template, plus the Discord announcement of Chloride (the template
+    lacks it).
     - ⚠ The owner's git signs tags (`tag.gpgsign=true`, ssh), so a tag needs a message: a bare `git tag <name>` stops
       with "no tag message?". The plan step handles annotated tags.
     - `release.yml` (runs on the tag): `plan` checks that the tag equals the version of its commit, that the commit is on
-      the default branch of GitHub, that the four secrets exist and that every release branch exists, holds the tagged
+      the default branch of GitHub, that the five secrets exist and that every release branch exists, holds the tagged
       commit, carries the same `modversion` and `versiontype` and has a free tag (`<its mcversion>-<modversion>`). Then
-      every branch builds before anything is published, one `publish.yml` call per branch, and
-      `sync-descriptions.yml` with the README of the tag.
+      every branch builds before anything is published, one `publish.yml` call per branch,
+      `sync-descriptions.yml` with the README of the tag and last the `discord` job (`:announceDiscord`).
     - `publish.yml` ("Publish a commit", called only): `publishGithub`, then `publishCurseforge` and `publishModrinth`,
       all with `-Pprebuilt`. Its first step stops when the tag already sits on another commit, as a release deleted
-      on GitHub leaves its tag behind.
+      on GitHub leaves its tag behind. The CurseForge job reads the file id of each loader from
+      `<loader>/build/publishMods/publishCurseforge.json` and `curseforge-files` attaches them to the GitHub release as
+      `curseforge.json` (`{"<loader>": <fileId>}`), the only source of those ids while CurseForge reviews the files.
     - `release-branch.yml` ("Release a branch", by hand only): builds the head of the selected branch and calls
       `publish.yml`, for a branch the tag left out or failed to publish.
     - `sync-descriptions.yml`: `README.md` as the description of each store (`syncCurseforgeDescription`,
       `syncModrinthDescription`), by hand with a `store` choice.
     - `build-test.yml` builds every push and pull request and keeps the jars as `libs-<commit>`.
     - ⚠ GitHub's default branch must be `1.21.1`: the plan refuses a tag outside it and the Actions page lists only the
-      hand-run workflows of that branch. On 2026-11-22 it was still `1.20.1`.
+      hand-run workflows of that branch. On 2026-12-03 it was still `1.20.1`.
     - ⚠ Never create the release from the GitHub page (`publishGithub` fails on the existing one). After a partial
       publish use "Re-run failed jobs": "Re-run all jobs" stops at the plan because the branch tags exist by then.
-    - Secrets: `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER`.
+    - Secrets: `CURSEFORGE_TOKEN`, `MODRINTH_TOKEN`, `CURSEFORGE_SESSION`, `CURSEFORGE_AUTHORS_USER` and
+      `DISCORD_WEBHOOK`. ⚠ The webhook URL is a secret, never write it in a tracked file.
+    - Discord: `announceDiscord` posts once every branch is out. Title = the first line of `CHANGELOG.md` plus a
+      mention of each role of `discordroles` (`gradle.properties`, comma split, empty mentions nobody), then the
+      CurseForge (`mods.cf/f/<fileId>`) and Modrinth (`<LOADER>-mc<mc>-v<modversion>`) links of every Minecraft version
+      and the changelog. It lists the GitHub releases ending in `-<modversion>` and fails unless there are
+      `releasebranches` + 1 of them, each with its `curseforge.json`. Messages split at 2000 characters, never between
+      an entry and its sub-entries, and only the first one pings.
     - The local IntelliJ Gradle config `ReleaseJar` (in `.idea/workspace.xml`, untracked, holds the token env vars) still
       runs `:neoforge:publishMods :fabric:publishMods`. ⚠ Never move the tokens into `.run/` (tracked).
     - Dry run: an init script setting `publishMods.dryRun = true` in `afterEvaluate`.
@@ -344,9 +356,11 @@ Quick session notes, pending tasks and reminders (owner and agents).
   display name is `WF-<LOADER>/mc<mc>/v<modversion>`. The root `publishGithub` opens one release holding every loader jar
   on the checked out commit (`git rev-parse HEAD`): a version branch is released by the run of master's tag, where `GITHUB_SHA` names master.
   `-Pprebuilt` points every upload at its jar under `build/libs` with no task behind it, for the CI jobs that upload jars built by an earlier job.
+  `announceDiscord` (publishing group, root project) posts the release announcement, see "Releases" in §0.
   `removeSemicolonSpace` walks `*/src/**/*.java`.
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
-  the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
+  the stub excludes in place of the `LICENSE.md` line, the display name, the `requires`/`optional` relations and the
+  Discord announcement (taken from Chloride without its JitPack section).
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
 - `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
   `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,

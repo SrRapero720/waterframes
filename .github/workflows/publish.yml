@@ -64,6 +64,9 @@ jobs:
   curseforge:
     needs: github
     runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.files.outputs.tag }}
+      files: ${{ steps.files.outputs.files }}
 
     steps:
       - name: Checkout repository
@@ -85,6 +88,39 @@ jobs:
         run: gradle publishCurseforge -Pprebuilt --warning-mode fail
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+
+      # EACH UPLOAD ANSWERS WITH ITS FILE ID, WHICH NO PUBLIC API LISTS WHILE THE FILE WAITS FOR APPROVAL
+      - name: Read the CurseForge file ids
+        id: files
+        shell: bash
+        run: |
+          value() { tr -d '\r' < gradle.properties | sed -n "s/^$1[[:space:]]*[=:][[:space:]]*//p"; }
+          files='{}'
+          for loader in $(value modloaders | tr ',' ' '); do
+            files=$(jq -c --arg loader "$loader" --slurpfile upload "$loader/build/publishMods/publishCurseforge.json" \
+              '. + {($loader): ($upload[0].fileId // error("The upload has no file id"))}' <<< "$files")
+          done
+          echo "tag=$(value mcversion)-$(value modversion)" >> "$GITHUB_OUTPUT"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+  # THE RELEASE KEEPS THE FILE IDS AS curseforge.json FOR THE DISCORD ANNOUNCEMENT, IN A JOB OF ITS OWN SO A RETRY NEVER
+  # UPLOADS THE JARS AGAIN
+  curseforge-files:
+    needs: curseforge
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Attach the CurseForge file ids to the release
+        shell: bash
+        env:
+          TAG: ${{ needs.curseforge.outputs.tag }}
+          FILES: ${{ needs.curseforge.outputs.files }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$FILES" > curseforge.json
+          gh release upload "$TAG" curseforge.json --clobber --repo "$GITHUB_REPOSITORY"
 
   modrinth:
     needs: github

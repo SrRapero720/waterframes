@@ -38,6 +38,7 @@ jobs:
           HAS_MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN != '' }}
           HAS_CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION != '' }}
           HAS_CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER != '' }}
+          HAS_DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK != '' }}
         run: |
           value() { git show "$1:gradle.properties" | tr -d '\r' | sed -n "s/^$2[[:space:]]*[=:][[:space:]]*//p"; }
           commit=$(git rev-parse 'HEAD^{commit}')
@@ -50,8 +51,8 @@ jobs:
             echo "::error::The tagged commit is not on $MASTER, a single branch releases through Release a branch"; exit 1
           fi
           failed=0
-          # A STORE WITHOUT ITS SECRET WOULD FAIL AFTER THE GITHUB RELEASES ARE OUT
-          for secret in CURSEFORGE_TOKEN MODRINTH_TOKEN CURSEFORGE_SESSION CURSEFORGE_AUTHORS_USER; do
+          # A STORE OR THE ANNOUNCEMENT WITHOUT ITS SECRET WOULD FAIL AFTER THE GITHUB RELEASES ARE OUT
+          for secret in CURSEFORGE_TOKEN MODRINTH_TOKEN CURSEFORGE_SESSION CURSEFORGE_AUTHORS_USER DISCORD_WEBHOOK; do
             has="HAS_$secret"
             if [ "${!has}" != true ]; then echo "::error::Secret $secret is missing"; failed=1; fi
           done
@@ -118,3 +119,23 @@ jobs:
       MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
       CURSEFORGE_SESSION: ${{ secrets.CURSEFORGE_SESSION }}
       CURSEFORGE_AUTHORS_USER: ${{ secrets.CURSEFORGE_AUTHORS_USER }}
+
+  # ONE ANNOUNCEMENT FOR EVERY BRANCH, ONCE THE STORES SHOW THEIR FILES AND THE README OF THE TAG
+  discord:
+    needs: descriptions
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      - name: Announce the release on Discord
+        run: gradle :announceDiscord --configure-on-demand --warning-mode fail
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

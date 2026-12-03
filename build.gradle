@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -183,6 +184,85 @@ def userAgent = "$githubRepository/$modversion"
             def reason = status in [401, 403] ? ", renew ${secrets.values().join(' or ')}" : ''
             if (status >= 300) throw new GradleException("$page.store refused the description with $status$reason: ${response.body().take(500)}")
             logger.lifecycle("$page.store description replaced with README.md")
+        }
+    }
+}
+
+// ==== DISCORD ANNOUNCEMENT ====
+// THE RELEASE WORKFLOW ANNOUNCES A VERSION ONCE EVERY BRANCH IS OUT. A CURSEFORGE FILE ID ONLY COMES BACK FROM ITS UPLOAD,
+// SO THE GITHUB RELEASE OF EACH MINECRAFT VERSION KEEPS THE ONES OF ITS LOADERS AS ITS curseforge.json ASSET (publish.yml)
+def announceVersion = modversion
+def announceProject = modrinthid
+def announceRoles = discordroles.tokenize(',')*.trim()
+def announceReleases = releasebranches.tokenize(',').size() + 1
+// THE CHANGELOG HEADER OF THE VERSION TITLES THE ANNOUNCEMENT, NULL WHEN THE CHANGELOG IS EMPTY
+def announceTitle = changelogText.readLines()[0]
+def announceChangelog = changelogText.readLines().drop(1).join('\n')
+def discordWebhook = providers.environmentVariable('DISCORD_WEBHOOK')
+def githubToken = providers.environmentVariable('GITHUB_TOKEN')
+tasks.register('announceDiscord') {
+    group = 'publishing'
+    description = 'Posts the release on Discord with the store links of every Minecraft version and the changelog'
+    doLast {
+        if (!discordWebhook.getOrElse('')) throw new GradleException('Missing DISCORD_WEBHOOK')
+        if (!announceTitle) throw new GradleException('CHANGELOG.md has no header for this version')
+        def client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+        def json = { String uri ->
+            def request = HttpRequest.newBuilder(URI.create(uri)).header('User-Agent', userAgent).timeout(Duration.ofMinutes(1))
+            // THE TOKEN ONLY LIFTS THE RATE LIMIT OF THE GITHUB API, THE RELEASE ASSETS ARE PUBLIC
+            if (githubToken.getOrElse('') && uri.startsWith('https://api.github.com/')) request.header('Authorization', "Bearer ${githubToken.get()}")
+            def response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() >= 300) throw new GradleException("$uri answered ${response.statusCode()}")
+            new JsonSlurper().parseText(response.body())
+        }
+
+        // EVERY BRANCH PUBLISHED ITS OWN RELEASE <mcversion>-<modversion>, SO THE TAGS OF THIS VERSION NAME THE MINECRAFT VERSIONS
+        def suffix = "-$announceVersion".toString()
+        def releases = (json("https://api.github.com/repos/$githubRepository/releases?per_page=100") as List<Map>).findAll { it.tag_name.endsWith(suffix) }
+        if (releases.size() != announceReleases) throw new GradleException("Found ${releases.size()} releases of $announceVersion instead of $announceReleases")
+        // 1.21.11 GOES AFTER 1.21.2, SO THE MINECRAFT VERSIONS ARE ORDERED NUMBER BY NUMBER
+        releases.sort { (it.tag_name - suffix).tokenize('.')*.padLeft(4, '0').join() }
+        def curseforge = [], modrinth = []
+        for (final Map published: releases) {
+            String minecraft = published.tag_name - suffix
+            def asset = published.assets.find { it.name == 'curseforge.json' }
+            if (asset == null) throw new GradleException("The release $published.html_url has no curseforge.json")
+            def files = json(asset.browser_download_url) as Map<String, Object>
+            curseforge << "- $minecraft: " + files.collect { loader, id -> "[${loader.toUpperCase()}](https://mods.cf/f/$id)" }.join(' | ')
+            // THE VERSION NUMBER OF A MODRINTH UPLOAD IS THE VERSION OF ITS LOADER PROJECT
+            modrinth << "- $minecraft: " + files.keySet().collect { "[${it.toUpperCase()}](https://modrinth.com/mod/$announceProject/version/${it.toUpperCase()}-mc$minecraft-v$announceVersion)" }.join(' | ')
+        }
+        def title = announceTitle + (announceRoles ? " || ${announceRoles.collect { "<@&$it>" }.join(' and ')}" : '')
+        def lines = [title, '', '## <:curseforge:1184554976534601758> CURSEFORGE', *curseforge, '## <:modrinth:1184404987300827207> MODRINTH', *modrinth,
+                     '', '# 🗒️  CHANGELOG', announceChangelog]
+
+        // DISCORD REFUSES A MESSAGE PAST 2000 CHARACTERS, SO THE ANNOUNCEMENT GOES IN AS MANY AS IT NEEDS, CUT BETWEEN LINES AND
+        // NEVER BETWEEN AN ENTRY AND ITS INDENTED SUB-ENTRIES
+        List<String> items = []
+        for (final String line: lines.join('\n').readLines()) {
+            if (line.startsWith('  ') && items) items[-1] += '\n' + line
+            else items << line
+        }
+        List<String> messages = ['']
+        for (final String item: items) {
+            if (messages[-1] && messages[-1].length() + 1 + item.length() > 2_000) messages << item
+            else messages[-1] = messages[-1] ? messages[-1] + '\n' + item : item
+        }
+
+        // FLAG 4 DROPS THE LINK PREVIEWS, AND ONLY THE FIRST MESSAGE PINGS THE ANNOUNCED ROLES
+        messages.eachWithIndex { String text, int index ->
+            def payload = JsonOutput.toJson([content: text, flags: 4, allowed_mentions: [parse: [], roles: index == 0 ? announceRoles : []]])
+            def post = HttpRequest.newBuilder(URI.create(discordWebhook.get() + '?wait=true'))
+                    .header('Content-Type', 'application/json')
+                    .header('User-Agent', userAgent)
+                    .timeout(Duration.ofMinutes(1))
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+            def response = client.send(post.build(), HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() >= 300) throw new GradleException("Discord refused part ${index + 1} of ${messages.size()} of the announcement with ${response.statusCode()}: ${response.body().take(500)}")
+            logger.lifecycle("Announced $announceVersion on Discord, part ${index + 1} of ${messages.size()} as message ${new JsonSlurper().parseText(response.body()).id}")
+            // A WEBHOOK ONLY TAKES SOME MESSAGES IN A ROW. ITS ANSWER SAYS WHEN NONE IS LEFT AND THE SECONDS UNTIL MORE ARE
+            if (response.headers().firstValue('X-RateLimit-Remaining').orElse('') == '0')
+                Thread.sleep(((response.headers().firstValue('X-RateLimit-Reset-After').orElse('1') as double) * 1_000) as long)
         }
     }
 }
