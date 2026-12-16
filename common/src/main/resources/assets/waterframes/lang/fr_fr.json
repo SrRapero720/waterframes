@@ -119,7 +119,6 @@
 	"waterframes.gui.mirror.1": "Refléter l’image depuis l’arrière",
 	"waterframes.gui.mirror.2": "Statut : %s",
 	
-	"waterframes.gui.videoplayer": "Regarder dans le lecteur vidéo",
 	
 	"waterframes.gui.audio_pos.1": "Position d’origine de l’audio",
 	"waterframes.gui.audio_pos.2": "Mode : %s comme source",

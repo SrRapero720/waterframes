@@ -54,6 +54,9 @@
     "waterframes.commands.audit.in_range.tooltip.position": "Teletransportate a %s %s %s",
     "waterframes.commands.audit.in_range.failed": "No se encontraron displays en rango",
     "waterframes.commands.reload_all.success": "Se recargaron todos los displays",
+    "waterframes.commands.video.play": "Reproduciendo para %s jugadores",
+    "waterframes.commands.video.stop": "Detenido para %s jugadores",
+    "waterframes.commands.video.invalid_url": "URL invalida",
 
     "waterframes.status": "Estado: %s",
     "waterframes.status.off": "Apagado",
@@ -124,7 +127,6 @@
     "waterframes.gui.mirror.1": "Reflejar imagen por detras",
     "waterframes.gui.mirror.2": "Estado: %s",
 
-    "waterframes.gui.videoplayer": "Ver en VideoPlayer",
 
     "waterframes.gui.audio_pos.1": "Posicion del origen de audio",
     "waterframes.gui.audio_pos.2": "Modo: %s como fuente",

@@ -113,7 +113,6 @@
     "waterframes.gui.mirror.1": "Відобразити зображення ззаду",
     "waterframes.gui.mirror.2": "Статус: %s",
 
-    "waterframes.gui.videoplayer": "Відкрити у VideoPlayer",
 
     "waterframes.gui.audio_pos.1": "Початкове положення аудіо",
     "waterframes.gui.audio_pos.2": "Режим: %s як джерело.",

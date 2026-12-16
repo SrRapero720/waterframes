@@ -9,7 +9,6 @@ import me.srrapero720.waterframes.client.ui.Icons;
 import me.srrapero720.waterframes.client.ui.screen.widget.AnchorPicker;
 import me.srrapero720.waterframes.client.ui.screen.widget.SourceRow;
 import me.srrapero720.waterframes.client.ui.screen.widget.UrlField;
-import me.srrapero720.waterframes.common.compat.watervision.WVCompat;
 import me.srrapero720.waterui.core.Spacing;
 import me.srrapero720.waterui.layout.ParentList;
 import me.srrapero720.waterui.widget.ParentTab;
@@ -138,7 +137,6 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerVar("paused", () -> tile.data.paused);
         this.registerVar("muted", () -> tile.data.muted);
         this.registerVar("reload_ready", () -> tile.mrl != null && tile.data.hasUrl());
-        this.registerVar("watervision_ready", () -> tile.data.hasUrl() && tile.mrl != null && tile.mrl.status().loaded());
         // TRACK AND QUALITY PICKS ARE THIS VIEWER'S: NEITHER IS SESSION STATE, EVERY CLIENT HEARS AND SEES ITS OWN
         this.registerVar("audio_tracks_ready", () -> tile.follower() != null && tile.follower().audioTracks().size() > 1);
         this.registerVar("audio_tracks", () -> {
@@ -219,8 +217,6 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerUIEvent("fastForward", () -> tile.skip(true, DisplayTile.SKIP_MS));
         // REFETCH THE MRL AND DROP THE PLAYER SO THE NEXT TICK REBUILDS IT FROM THE FRESH SOURCES
         this.registerUIEvent("reload", tile::reload);
-        // HANDS THE MEDIA TO WATERVISION'S OWN SCREEN AND PAUSES THE DISPLAY MEANWHILE
-        this.registerUIEvent("openWatervision", () -> { WVCompat.openScreen(tile.data.getUrl(), tile.data.volume); tile.setPause(true, true); });
         // TOGGLE PAYLOADS AND ROW TOKENS ARRIVE AT args[1], AFTER THE ELEMENT id (§12.1, §12.2)
         this.registerUIEvent("mute", args -> tile.setMute(true, Boolean.parseBoolean(args[1])));
         this.registerUIEvent("shaderMode", args -> WaterFramesConfig.shaderMode(Boolean.parseBoolean(args[1])));
@@ -246,7 +242,6 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerVar("projects", tile.caps.projects());
         this.registerVar("render_behind", tile.caps.renderBehind());
         this.registerVar("hide_model", tile.canHideModel());
-        this.registerVar("watervision", WVCompat.installed());
         this.registerVar("max_width", WaterFramesConfig.maxWidth());
         this.registerVar("max_height", WaterFramesConfig.maxHeight());
         this.registerVar("max_render_distance", WaterFramesConfig.maxRenDis());

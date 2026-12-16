@@ -3,6 +3,8 @@ package me.srrapero720.waterframes.common.network;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.client.display.DisplayList;
+import me.srrapero720.waterframes.client.video.VideoOverlay;
+import me.srrapero720.waterframes.client.video.VideoScreen;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.network.packets.ActivePacket;
 import me.srrapero720.waterframes.common.network.packets.ConfigSyncPacket;
@@ -14,11 +16,13 @@ import me.srrapero720.waterframes.common.network.packets.MediaSyncPacket;
 import me.srrapero720.waterframes.common.network.packets.MutePacket;
 import me.srrapero720.waterframes.common.network.packets.NextPacket;
 import me.srrapero720.waterframes.common.network.packets.OpenScreenPacket;
+import me.srrapero720.waterframes.common.network.packets.OverlayPacket;
 import me.srrapero720.waterframes.common.network.packets.PausePacket;
 import me.srrapero720.waterframes.common.network.packets.PositionPacket;
 import me.srrapero720.waterframes.common.network.packets.PreviousPacket;
 import me.srrapero720.waterframes.common.network.packets.ReloadAllPacket;
 import me.srrapero720.waterframes.common.network.packets.SeekPacket;
+import me.srrapero720.waterframes.common.network.packets.VideoPacket;
 import me.srrapero720.waterframes.common.network.packets.VolumePacket;
 import me.srrapero720.waterframes.common.network.packets.VolumeRangePacket;
 import me.srrapero720.waterframes.platform.Platform;
@@ -43,7 +47,7 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 public final class DisplayNetwork {
     private static final Marker IT = MarkerManager.getMarker(DisplayNetwork.class.getSimpleName());
     /** Protocol version; bump on any payload or codec change. NeoForge rejects a mismatched client while it joins. */
-    public static final String VERSION = "9";
+    public static final String VERSION = "10";
 
     // REPEATABLE ANOMALIES LOG THEIR FIRST OCCURRENCE ONLY; HANDLERS RUN ON THE MAIN THREAD
     private static boolean rejectWarned;
@@ -76,6 +80,8 @@ public final class DisplayNetwork {
         platform.payload(OpenScreenPacket.TYPE, OpenScreenPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOpenScreen);
         platform.payload(ConfigSyncPacket.TYPE, ConfigSyncPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onConfigSync);
         platform.payload(ReloadAllPacket.TYPE, ReloadAllPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onReloadAll);
+        platform.payload(VideoPacket.TYPE, VideoPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onVideo);
+        platform.payload(OverlayPacket.TYPE, OverlayPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOverlay);
     }
 
     // ==========================================================================
@@ -137,6 +143,15 @@ public final class DisplayNetwork {
     // DisplayList IS CLIENT-ONLY AND THIS BODY ONLY RUNS ON A CLIENT, SO A DEDICATED SERVER NEVER LINKS IT
     private static void onReloadAll(final ReloadAllPacket packet, final Player player) {
         DisplayList.reloadAll();
+    }
+
+    // BOTH VIDEO CLASSES ARE CLIENT-ONLY AND THESE BODIES ONLY RUN ON A CLIENT, SO A DEDICATED SERVER NEVER LINKS THEM
+    private static void onVideo(final VideoPacket packet, final Player player) {
+        VideoScreen.play(packet);
+    }
+
+    private static void onOverlay(final OverlayPacket packet, final Player player) {
+        VideoOverlay.play(packet);
     }
 
     private static void onConfigSync(final ConfigSyncPacket packet, final Player player) {

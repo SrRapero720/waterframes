@@ -58,6 +58,9 @@
     "waterframes.commands.audit.in_range.tooltip.position": "Teleport to %s %s %s",
     "waterframes.commands.audit.in_range.failed": "No display founded in range",
     "waterframes.commands.reload_all.success": "All media reloaded successfully",
+    "waterframes.commands.video.play": "Playing for %s players",
+    "waterframes.commands.video.stop": "Stopped for %s players",
+    "waterframes.commands.video.invalid_url": "Invalid URL",
 
     "waterframes.status": "Status: %s",
     "waterframes.status.off": "Off",
@@ -127,7 +130,6 @@
     "waterframes.gui.mirror.1": "Mirror image from behind",
     "waterframes.gui.mirror.2": "Status: %s",
 
-    "waterframes.gui.videoplayer": "Watch in VideoPlayer",
 
     "waterframes.gui.audio_pos.1": "Audio origin position",
     "waterframes.gui.audio_pos.2": "Mode: %s as source",

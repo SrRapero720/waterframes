@@ -2,16 +2,20 @@ package me.srrapero720.waterframes.common.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.*;
+import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.common.block.data.DisplayData;
 import me.srrapero720.waterframes.common.block.data.types.PositionHorizontal;
 import me.srrapero720.waterframes.common.block.data.types.PositionVertical;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
+import me.srrapero720.waterframes.common.network.packets.OverlayPacket;
 import me.srrapero720.waterframes.common.network.packets.ReloadAllPacket;
+import me.srrapero720.waterframes.common.network.packets.VideoPacket;
 import me.srrapero720.waterframes.platform.Platform;
 import org.watermedia.api.player.ServerMediaPlayer;
 import net.minecraft.ChatFormatting;
@@ -25,6 +29,7 @@ import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.*;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -45,6 +50,10 @@ public class WaterFramesCommand {
     private static final String ARG_TIME = "time_ms";
     // ENUM ARGUMENTS ARE PLAIN WORDS: A CUSTOM ARGUMENT TYPE WOULD NEED ITS OWN REGISTRATION ON EVERY LOADER
     private static final DynamicCommandExceptionType INVALID_ENUM = new DynamicCommandExceptionType(value -> Component.translatable("argument.enum.invalid", value));
+    private static final SimpleCommandExceptionType INVALID_URL = new SimpleCommandExceptionType(Component.translatable("waterframes.commands.video.invalid_url"));
+    // DEFAULTS OF THE VIDEO COMMANDS, THE SAME AS WATERVISION 0.1
+    private static final int VIDEO_VOLUME = 100;
+    private static final float VIDEO_FADE_TICKS = 20f;
 
     public static ItemInput[] DEFAULT_INPUTS = new ItemInput[0];
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -138,9 +147,9 @@ public class WaterFramesCommand {
 
         // VOLUME DISTANCE
         var volumeDistance = Commands.argument(DisplayData.VOL_RANGE_MIN, IntegerArgumentType.integer(0))
-                .executes(c -> setVolume(getTile(c), c.getSource(), getIntOr(c, DisplayData.VOLUME, -1), getInt(c, DisplayData.VOL_RANGE_MIN), -1))
+                .executes(c -> setVolume(getTile(c), c.getSource(), getOr(c, DisplayData.VOLUME, Integer.class, -1), getInt(c, DisplayData.VOL_RANGE_MIN), -1))
                 .then(Commands.argument(DisplayData.VOL_RANGE_MAX, IntegerArgumentType.integer(0))
-                        .executes(c -> setVolume(getTile(c), c.getSource(), getIntOr(c, DisplayData.VOLUME, -1), getInt(c, DisplayData.VOL_RANGE_MIN), getInt(c, DisplayData.VOL_RANGE_MAX)))
+                        .executes(c -> setVolume(getTile(c), c.getSource(), getOr(c, DisplayData.VOLUME, Integer.class, -1), getInt(c, DisplayData.VOL_RANGE_MIN), getInt(c, DisplayData.VOL_RANGE_MAX)))
                 );
 
         edit.then(Commands.literal("volumeDistance")
@@ -213,6 +222,54 @@ public class WaterFramesCommand {
         };
 
         dispatcher.register(waterframes);
+
+        // VIDEO OVER THE WHOLE SCREEN OR THE HUD WITH THE SYNTAX OF WATERVISION 0.1, SO ITS COMMAND BLOCKS KEEP WORKING.
+        // EVERY OPTIONAL ARGUMENT CAN END THE COMMAND, SO THE CHAIN IS BUILT FROM THE LAST ONE BACKWARDS
+        ArgumentBuilder<CommandSourceStack, ?> video = Commands.argument("allow_exit", BoolArgumentType.bool()).executes(WaterFramesCommand::playVideo);
+        video = Commands.argument("allow_controls", BoolArgumentType.bool()).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument("video_fade_duration", FloatArgumentType.floatArg(0f, VideoPacket.MAX_FADE_TICKS)).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument("game_fade_duration", FloatArgumentType.floatArg(0f, VideoPacket.MAX_FADE_TICKS)).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument("stretch_video", BoolArgumentType.bool()).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument(DisplayData.SPEED, FloatArgumentType.floatArg(DisplayData.MIN_SPEED, DisplayData.MAX_SPEED)).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument(DisplayData.VOLUME, IntegerArgumentType.integer(0, 100)).executes(WaterFramesCommand::playVideo).then(video);
+        video = Commands.argument("target", EntityArgument.players()).executes(WaterFramesCommand::playVideo).then(video);
+        dispatcher.register(Commands.literal("playvideo").requires(WaterFramesCommand::hasPermissions)
+                .then(Commands.argument(DisplayData.URL, StringArgumentType.string()).then(video)));
+        dispatcher.register(Commands.literal("stopvideo").requires(WaterFramesCommand::hasPermissions)
+                .then(Commands.argument("target", EntityArgument.players())
+                        .executes(c -> sendVideo(c, VideoPacket.STOP, "waterframes.commands.video.stop"))));
+        dispatcher.register(Commands.literal("playoverlay").requires(WaterFramesCommand::hasPermissions)
+                .then(Commands.argument(DisplayData.URL, StringArgumentType.string())
+                        .then(Commands.argument("target", EntityArgument.players())
+                                .executes(c -> sendVideo(c, new OverlayPacket(getUrl(c)), "waterframes.commands.video.play")))));
+        dispatcher.register(Commands.literal("stopoverlay").requires(WaterFramesCommand::hasPermissions)
+                .then(Commands.argument("target", EntityArgument.players())
+                        .executes(c -> sendVideo(c, OverlayPacket.STOP, "waterframes.commands.video.stop"))));
+    }
+
+    private static int playVideo(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        return sendVideo(c, new VideoPacket(getUrl(c),
+                getOr(c, DisplayData.VOLUME, Integer.class, VIDEO_VOLUME),
+                getOr(c, DisplayData.SPEED, Float.class, 1f),
+                getOr(c, "stretch_video", Boolean.class, false),
+                getOr(c, "game_fade_duration", Float.class, VIDEO_FADE_TICKS),
+                getOr(c, "video_fade_duration", Float.class, VIDEO_FADE_TICKS),
+                getOr(c, "allow_controls", Boolean.class, true),
+                getOr(c, "allow_exit", Boolean.class, true)), "waterframes.commands.video.play");
+    }
+
+    // A BLANK URL WOULD READ AS A STOP ON THE CLIENT
+    private static String getUrl(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        final String url = getStr(c, DisplayData.URL).trim();
+        if (url.isEmpty()) throw INVALID_URL.create();
+        return url;
+    }
+
+    private static int sendVideo(CommandContext<CommandSourceStack> c, CustomPacketPayload packet, String message) throws CommandSyntaxException {
+        final Collection<ServerPlayer> players = EntityArgument.getPlayers(c, "target");
+        for (final ServerPlayer player: players) Platform.INSTANCE.toPlayer(player, packet);
+        c.getSource().sendSuccess(msgSuccess(message, String.valueOf(players.size())), true);
+        return players.size();
     }
 
     public static int setUrl(DisplayTile tile, CommandSourceStack source, String url) {
@@ -502,10 +559,11 @@ public class WaterFramesCommand {
         return context.getArgument(name, long.class);
     }
 
-    public static int getIntOr(CommandContext<CommandSourceStack> context, String name, int def) {
+    /** Value of an optional argument, or {@code def} when the command stopped before it. */
+    public static <T> T getOr(CommandContext<CommandSourceStack> context, String name, Class<T> type, T def) {
         try {
-            return context.getArgument(name, int.class);
-        } catch (Exception ignored) {
+            return context.getArgument(name, type);
+        } catch (IllegalArgumentException ignored) {
             return def;
         }
     }

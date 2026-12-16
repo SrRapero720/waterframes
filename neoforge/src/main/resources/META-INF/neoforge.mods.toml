@@ -50,6 +50,12 @@ license="$modlicense"
 	versionRange="$watermediarange"
 
 [[dependencies.$modid]]
+	modId="watervision"
+	type="incompatible"
+	reason="WaterVision was discontinued, its video commands are part of WaterFrames now"
+	side="BOTH"
+
+[[dependencies.$modid]]
 	modId="$wateruimodid"
 	type="required"
 	ordering="AFTER"

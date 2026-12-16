@@ -97,7 +97,6 @@
   "waterframes.gui.position.top": "頂部",
   "waterframes.gui.position.bottom": "底部",
 
-  "waterframes.gui.videoplayer": "在影片播放器中開啟",
 
   "waterframes.gui.audio_pos.1": "音訊原點座標",
   "waterframes.gui.audio_pos.2": "模式：以 %s 為來源",

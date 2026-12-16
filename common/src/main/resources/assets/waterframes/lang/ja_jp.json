@@ -113,7 +113,6 @@
     "waterframes.gui.mirror.1": "裏面の映像を反転する",
     "waterframes.gui.mirror.2": "状態: %s",
 
-    "waterframes.gui.videoplayer": "動画プレーヤーを開く",
 
     "waterframes.gui.audio_pos.1": "音源の位置",
     "waterframes.gui.audio_pos.2": "%sを基点とする",

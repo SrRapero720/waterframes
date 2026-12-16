@@ -113,7 +113,6 @@
     "waterframes.gui.mirror.1": "从后面镜像图像",
     "waterframes.gui.mirror.2": "状态：%s",
 
-    "waterframes.gui.videoplayer": "在视频播放器中观看",
 
     "waterframes.gui.audio_pos.1": "音频起始位置",
     "waterframes.gui.audio_pos.2": "模式：%s 作为来源",

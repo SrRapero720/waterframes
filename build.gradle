@@ -49,10 +49,6 @@ subprojects {
             url = 'https://maven.parchmentmc.org'
             content { includeGroup 'org.parchmentmc.data' }
         }
-        maven { // WATERVISION
-            url = 'https://www.cursemaven.com'
-            content { includeGroup 'curse.maven' }
-        }
         maven { // WATERMEDIA AND WATERCONFIG
             url = 'https://jitpack.io'
             content { includeGroup 'com.github.SrRapero720' }
@@ -108,14 +104,14 @@ configure(loaders) {
             client = true
             server = true
             requires('watermedia')
-            optional('watervision')
+            incompatible('watervision')
         }
         modrinth {
             accessToken = providers.environmentVariable('MODRINTH_TOKEN')
             projectId = modrinthid
             minecraftVersions.add(mcversion)
             requires('watermedia')
-            optional('watervision')
+            incompatible('watervision')
         }
     }
 }

@@ -29,7 +29,7 @@
     "fabric-api": "*",
     "watermedia": "$fabricwatermediarange"
   },
-  "suggests": {
+  "breaks": {
     "watervision": "*"
   }
 }
