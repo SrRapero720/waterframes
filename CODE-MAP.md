@@ -130,7 +130,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 | `common/src/main/resources/assets/waterframes/` | `ui/**` (`.ui` documents, themes, icon table), `textures/screen_atlas.png`, blockstates, models, lang, sounds |
 | `common/src/main/resources/assets/waterui/lang` | Toolkit strings (`waterui.gui.*`) |
 | `common/src/main/resources/META-INF/accesstransformer.cfg` | Access transformer of common and NeoForge (left out of the Fabric jar) |
-| `common/src/main/resources/data/waterframes/` | Recipes, loot tables; `data/minecraft/tags` mineable tags |
+| `common/src/main/resources/data/waterframes/` | Recipes, loot tables, the `tags/item/display_items` item tag (ships empty); `data/minecraft/tags` mineable tags |
 | `neoforge/src/main/` | `waterframes/neoforge/` (`NeoForgePlatform`, `WaterFramesNeoForge`, `WaterFramesNeoForgeClient`), `waterui/neoforge/WaterUINeoForge`, `META-INF/neoforge.mods.toml`, `META-INF/services` |
 | `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
 | `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
@@ -168,7 +168,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - Rendering and collision: `getRenderShape` is INVISIBLE when `hideModel && !VISIBLE`; `solid` drives full-block
   collision, shade brightness 0.2 and piston NORMAL (non-solid kinds get `pushReaction(DESTROY)` in their properties).
 - Interaction: a `RemoteControl` bound to this block toggles playback on the server after `canControl`, and sparkles on
-  the client; anything else opens the screen through `DisplayNetwork.openScreen` after `canInteractBlock`.
+  the client; anything else opens a `DisplayMenu` after `canInteractBlock` (`Platform.openMenu` with a
+  `SimpleMenuProvider` titled with the block name and the position as opening data).
+- `onRemove` drops the slot of the tile (`Containers.dropContentsOnDestroy`) when the block goes, not on a state change.
 - Redstone: `canConnectRedstone` on the facing side (NeoForge loader hook, dust ignores it on Fabric); `neighborChanged`
   stores `POWERED` and, server side, pauses on the rising edge (`data.redstonePaused = true`) and resumes on the falling
   edge only when that flag is set or master mode is on. Comparator output comes from `tile.getAnalogOutput()`.
@@ -177,6 +179,12 @@ Quick session notes, pending tasks and reminders (owner and agents).
 ### `DisplayTile` (`common/block/entity`)
 - The one block entity. Server: owns the WaterMedia `ServerMediaPlayer` clock and ships its snapshots. Client: owns the
   `Display` follower. Fields `data`, `caps`, `mrl`, `display`.
+- `Container` with one slot (`item`, NBT key `item`): `SLOT_LIMIT` 1, `canPlaceItem` only into an empty slot and only
+  items of `WaterFrames.DISPLAY_ITEMS`. ⚠ The empty check is what holds the limit against vanilla hoppers, which merge
+  up to the stack size of the item. Hoppers of both loaders use the container, NeoForge pipes the `ItemHandler`
+  capability (`InvWrapper`, registered per tile type in `WaterFramesNeoForge`), Fabric pipes the Transfer API fallback.
+  `getUpdateTag` drops the `item` key: viewers never get the slot, an open menu syncs it to its viewer only, so the
+  client tile always holds an empty slot.
 - Server clock: `requestClock()` runs every tick, keyed on `url#source`; a changed key releases the old clock, opens a new
   one (`repeat(loop)`, `start()`) and adds the tile to `SESSIONS`; no url releases it. Hold: `paused || !active` pauses
   the clock, else resumes it. `ship()` sends the `MediaSyncPacket` on every `revision()` change and every
@@ -191,7 +199,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   asked with: a plain path resolves into another URI) and drops the player when the url or the source index changes; it
   creates `Display` once `mrl.status().loaded()` and replays `pendingSync` into it. `sync(byte[])` stores the snapshot and
   forwards it to `follower()`; `loadAdditional` clears `pendingSync` when the media key changed (the server sends the
-  data before the new clock speaks). `openScreen(remote)` is client-only with no server caller.
+  data before the new clock speaks). `openRemote()` (the remote screen) is client-only with no server caller.
   - Reach gate: without `watched` (set by `DisplayScreen` while it is up) and outside `Display.reaches(tile, open)` the
     tile holds no player and asks no MRL, so far displays decode nothing and call no site; the server clock keeps the
     time, the player opened on the way back follows it. ⚠ A viewer out of reach reports no duration either.
@@ -212,6 +220,16 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `handleUpdateTag` is not overridden (a client receiving data must never `setDirty`). `onlyOpCanSetNbt()` is true: data
   copied onto the item never passed `canSave`, so only an operator places a display that brings its own.
 - ↪ Server-side change: mutate `data`, call `setDirty()`; the clock reconciles on the next tick.
+
+### `DisplayMenu` (`common/block`)
+- Menu of the display screen. Slots: 0 the display slot (`DISPLAY_SLOT`), 1 to 27 the inventory rows, 28 to 36 the
+  hotbar; `tabs/sources.ui` binds its `ItemSlot`s to these literal indexes. Constructors: server `(id, inventory, tile)`
+  over the tile itself, client `(id, inventory, pos)` (the `Platform.MenuFactory`) over a `SimpleContainer(1)` and the
+  client tile at that position. The display slot overrides `mayPlace` (the tag) and `getMaxStackSize` (`SLOT_LIMIT`) so
+  the client predicts what the server takes.
+- `quickMoveStack`: the display slot empties into the inventory (hotbar end first, vanilla order), any other slot fills
+  the display slot. `stillValid`: tile not removed and `WaterFramesConfig.canControl`, so the screen stays open as far as
+  the controls reach (32 blocks by default) and closes past that.
 
 ### `DisplayData` (`common/block/data`)
 - All persisted and synced settings plus the playlist. NBT keys: `url`, `uri_list`, `uri_index`, `player_uuid`, `active`,
@@ -251,13 +269,15 @@ Quick session notes, pending tasks and reminders (owner and agents).
 ### `WaterFrames` and `WaterFramesClient`
 - `WaterFrames` (final): common entry. `init()` (called by both loader entries: version log, `WaterFramesConfig.init`,
   `DisplayNetwork.init`), `ID`, `NAME`, `LOGGER`, `asResource(path)`, `isInstalled(modId)` (`Platform.installed`),
-  `isLink(url)` (a link to a site: `http(s)`, `rtmp(s)`, `rtsp(s)` and `water://remote|global`; paths, `file:`,
-  `water://local` and any other scheme are not; never touches the disk), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien
-  Skies, then plain), `deltaFrames()`, `tileType(caps)`. ↪ Every reach check goes through `getDistance`.
+  `DISPLAY_ITEMS` (item tag `waterframes:display_items`, the items a display slot takes), `isLink(url)` (a link to a
+  site: `http(s)`, `rtmp(s)`, `rtsp(s)` and `water://remote|global`; paths, `file:`, `water://local` and any other
+  scheme are not; never touches the disk), `getDistance(tile | level + pos, position)` (Sable, then Valkyrien Skies,
+  then plain), `deltaFrames()`, `tileType(caps)`. ↪ Every reach check goes through `getDistance`.
 - Registry entries are `Supplier`s from `Platform.register`, declared in dependency order (data component `remote`,
   blocks `frame|tv_box|big_tv|tv|projector` = `DisplayBlock.of(caps)`, five tile types `TILE_*` kept per kind so saved
-  worlds keep their displays, items `remote` + one `BlockItem` each, the creative tab with `displayItems`, the `display`
-  sound). ⚠ Fabric registers each one the moment it is declared, so a factory may only `.get()` entries declared above it.
+  worlds keep their displays, menu type `DISPLAY_MENU` (`waterframes:display`, `Platform.menuType(DisplayMenu::new)`),
+  items `remote` + one `BlockItem` each, the creative tab with `displayItems`, the `display` sound). ⚠ Fabric registers
+  each one the moment it is declared, so a factory may only `.get()` entries declared above it.
 - `WaterFramesClient` (final): client entry. `init()` (`WaterFramesConfig.initClient`, `ScreenWidgets.register`),
   `renderers(registry)` (hands `DisplayRenderer::new` for the five tile types to the loader), `openScreen`,
   `registerTexture`/`unregisterTexture` (client callers only).
@@ -299,18 +319,18 @@ Quick session notes, pending tasks and reminders (owner and agents).
   names the reason (`waterframes.status.blocked.whitelist|blacklist|mature`) for the status badge and the URL field.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "10"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
+- `VERSION = "11"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
   `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
   handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
-- Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
-  then `applyClient`; serverbound runs `allowed` (`WaterFramesConfig.canControl`, one WARN per server life) then `apply`, `setChanged` and a chunk broadcast.
-  `onData` (client → server) runs `allowed` then `applyServer`. `onMediaSync` (server → client) feeds `tile.sync`.
-  `onMediaReport` (client → server) requires the sender to track the chunk. `onOpenScreen` opens the GUI client side.
-  `onConfigSync` (server → client) feeds `WaterFramesConfig.remote`. `onReloadAll` (server → client) runs
-  `DisplayList.reloadAll()`. `onVideo`/`onOverlay` (server → client) feed `VideoScreen.play`/`VideoOverlay.play`.
-  ⚠ `tile(pos, player)` never loads a chunk
+- Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs
+  `apply` then `applyClient`; serverbound runs `allowed` (`WaterFramesConfig.canControl`, one WARN per server life) then
+  `apply`, `setChanged` and a chunk broadcast. `onData` (client → server) runs `allowed` then `applyServer`.
+  `onMediaSync` (server → client) feeds `tile.sync`. `onMediaReport` (client → server) requires the sender to track the
+  chunk. `onOpenRemote` opens the remote screen client side. `onConfigSync` (server → client) feeds
+  `WaterFramesConfig.remote`. `onReloadAll` (server → client) runs `DisplayList.reloadAll()`. `onVideo`/`onOverlay`
+  (server → client) feed `VideoScreen.play`/`VideoOverlay.play`. ⚠ `tile(pos, player)` never loads a chunk
   (`level.isLoaded` first): a forged position cannot make the server generate terrain.
-- Senders (over `Platform.toPlayer|toChunk|toServer`): `openScreen(player, pos, remote)`, `sendChunk(level, pos, payload)`,
+- Senders (over `Platform.toPlayer|toChunk|toServer`): `openRemote(player, pos)`, `sendChunk(level, pos, payload)`,
   `sendServer(payload)`,
   `sendClient(controlPacket, tile)` (server origin: apply, mark changed, broadcast).
 - `ControlPacket` (`pos`, `apply(tile)`, `applyClient(tile)`): `ActivePacket`, `LoopPacket` (also `clock.repeat`),
@@ -320,10 +340,10 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `VolumePacket`, `VolumeRangePacket` (min clamped to 0..max).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
-  `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`,
-  `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`), `VideoPacket(url, volume, speed, stretch, gameFade,
-  videoFade, controls, exit)` (fades in ticks, `MAX_FADE_TICKS` 100) and `OverlayPacket(url)`: an empty url stops (`STOP`,
-  `stop()`).
+  `MediaReportPacket(pos, duration, live)`, `OpenRemotePacket(pos)` (the display screen is a menu, it needs no packet),
+  `ConfigSyncPacket(values)`, `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`), `VideoPacket(url, volume,
+  speed, stretch, gameFade, videoFade, controls, exit)` (fades in ticks, `MAX_FADE_TICKS` 100) and `OverlayPacket(url)`:
+  an empty url stops (`STOP`, `stop()`).
 
 ### `WaterFramesCommand`
 - One server tree plus four video roots, no client commands. The root is open to everyone, while `edit`, `audit` and `give` each need
@@ -489,14 +509,20 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `icon_audio_quality` draw nothing until art lands). Unnamed art: (3,7) "18+", (12,15) fox, (13,15) swatch.
 
 ### `DisplayScreen` (`display`, 300x227)
-- Loads `display.ui` (imports `tabs/sources|render|media|redstone`, `constants/icons`). Opened by
-  `DisplayTile.openScreen(false)`.
-- Live vars: `loop`, `paused`, `muted`, `reload_ready`, `media_source`, `transport_ready`
-  (`tile.follower() != null`), `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/
-  `status_tooltip` (`SourceRow.statusIcon/describe`), `submit_enabled`/`submit_icon`, `delete_enabled`,
-  `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `spatial_audio`, `pos_x`/`pos_y`, every knob as a supplier over `tile.data`.
-  `@UIVar`: `time`, `duration`, `loop_tooltip`, `playback_tooltip`, `mute_tooltip`, `submit_tooltip`, `audio_pos_tooltip`.
-  Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `max_*`, `emblem_item`, `emblem_name`.
+- `WaterContainerScreen<DisplayMenu>`, built by `MenuScreens` from `(menu, inventory, title)` (NeoForge
+  `RegisterMenuScreensEvent`, Fabric `MenuScreens.register` in the client entries) when the server opens the menu;
+  `tile` = `menu.tile`. Loads `display.ui` (imports `tabs/sources|render|media|redstone`, `constants/icons`). It closes
+  when the menu does: `Esc`, the inventory key with no field focused, a dead player, or the server once
+  `DisplayMenu.stillValid` fails.
+- Live vars: `loop`, `paused`, `muted`, `reload_ready`, `media_source`, `transport_ready` (`tile.follower() != null`),
+  `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/ `status_tooltip`
+  (`SourceRow.statusIcon/describe`), `submit_enabled`/`submit_icon`, `delete_enabled`,
+  `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `spatial_audio`, `pos_x`/`pos_y`, `slot_ready` (the display slot
+  holds an item or the tag lists any, else the slot and the hotbar hide), every knob as a supplier over `tile.data`.
+  `@UIVar`: `time`, `duration`, `loop_tooltip`, `playback_tooltip`, `mute_tooltip`, `submit_tooltip`, `slot_tooltip`
+  (`waterframes.gui.source.slot` plus the names of the tag items, cut after `SLOT_TOOLTIP_ITEMS` 8),
+  `audio_pos_tooltip`. Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `max_*`, `emblem_item`,
+  `emblem_name`.
 - Events: `toggleLoop`, `togglePlayback`, `toggleMute`, `stop`, `rewind`/`fastForward` (`tile.skip(±SKIP_MS)`), `reload`,
   `mute(args)`, `shaderMode(args)`, `spatialAudio(args)`, `submit`, `upload`, `deleteSource`, `select(args)`,
   `remove(args)`, `moveEntry(args)`, `seek(args)`, `skip(args)`, `commit` (`@UIEvent`, flushes), `openUri(id, key)`
@@ -547,7 +573,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   stop, `SeekBar`, reload, status `Icon`), plus `ItemIcon display/emblem` outside the right edge.
 - `display_preview.ui`: the variant with a 120 px player pane on the right (`MediaPlayer display/preview`, now-playing
   `Text`s, `SeekBar`, a 4x2 `Grid` keypad). Loaded by nothing since `ef468aa`.
-- `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer),
+- `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer with copy and
+  delete buttons, the player hotbar `sources/hotbar` (`ItemSlot` 28 to 36) and the display slot `sources/slot` (0)),
   `tabs/render.ui` (size steppers with ratio buttons, sliders, anchor picker, switches), `tabs/media.ui` (thumbnail,
   volume sliders, mute, `media/spatial_audio` switch, audio position, disabled placeholders), `tabs/redstone.ui` (static),
   `dialogs/search.ui`, `dialogs/search_result.ui`, `dialogs/upload.ui`, `widgets/source_entry.ui` (`dragThumbId=grip`,
@@ -694,7 +721,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   panel and every element. `slotClicked` (protected) → `gameMode.handleInventoryMouseClick`; `paintSlot` (public, called
   by `ItemSlot`) paints item, decorations, empty silhouette and spread previews. The carried stack draws at
   `floatDepth()`, the hovered item tooltip after the layers. `onClose` → `player.closeContainer()`, `removed` →
-  `menu.removed`. ⚠ No WaterFrames screen uses it yet (no menu is registered) and it never ran in game.
+  `menu.removed`. `DisplayScreen` is its one user, checked in game on both loaders on 2026-12-15 (pick up, place,
+  shift move both ways, number key swap, refused items, empty slot tooltip).
 
 ## 7. Audio: sinks and tracks
 - WaterMedia gives every spatial `ALEngine` sinks:
@@ -715,7 +743,10 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `Platform` (interface): the only door from common code into a loader. `Platform.INSTANCE` comes from `ServiceLoader`
   over `META-INF/services/me.srrapero720.waterframes.platform.Platform` (one per loader module). Members: `name()`,
   `installed(modId)`, `version(modId)`, `register(registryKey, name, factory)` (`Supplier` holder), `payload(type, codec,
-  Flow, handler)`, `toPlayer`, `toChunk`, `toServer` (client only), `permission(ServerPlayer, Permission)`. `Flow`:
+  Flow, handler)`, `toPlayer`, `toChunk`, `toServer` (client only), `permission(ServerPlayer, Permission)`,
+  `menuType(MenuFactory)` (a menu type whose client copy is built from a `BlockPos`: NeoForge `IMenuTypeExtension`,
+  Fabric `ExtendedScreenHandlerType` over `BlockPos.STREAM_CODEC`), `openMenu(ServerPlayer, MenuProvider, BlockPos)`
+  (NeoForge `openMenu(provider, pos)`, Fabric wraps the provider in an `ExtendedScreenHandlerFactory`). `Flow`:
   `CLIENTBOUND`, `SERVERBOUND`, `BIDIRECTIONAL` (`clientbound()`/`serverbound()`). ⚠ No side query on purpose: side
   decisions belong to the loader entry points, never to a runtime check in common code.
 - `Permission` (enum): `node`, `granted` (default answer), `title`, `description` for the eight nodes.
@@ -728,9 +759,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
   server never loads them. Every other class is server-loaded and follows these rules, which rely on the JVM resolving a
   class only when an instruction that needs it runs.
 - Client types may appear only in method bodies that never run on a server: the client branches of
-  `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openScreen`, `WaterFrames.deltaFrames`,
-  `DisplayNetwork.onReloadAll|onVideo|onOverlay`. There they are only called, read or method-referenced on the exact type
-  they are declared with.
+  `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openRemote`, `WaterFrames.deltaFrames`,
+  `DisplayNetwork.onReloadAll|onOpenRemote|onVideo|onOverlay`. There they are only called, read or method-referenced on
+  the exact type they are declared with.
 - ⚠ Never hand a client object over as a different class type, such as `Screen s = new DisplayScreen(..)` or an
   `IntegratedServer` passed as `MinecraftServer`. The verifier loads both classes to prove the assignment when the class
   links, before any line runs. Interfaces and `Object` are exempt.
@@ -744,8 +775,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - ⚠ Check: the dev jars carry the client classes on both loaders (the NeoForge artifact holds `Minecraft.class`, Loom
   runs the merged jar), so a server that boots in dev proves nothing alone. Boot both `runServer` tasks with
   `JAVA_TOOL_OPTIONS=-Xlog:class+load=info:file=<log>` (scratch init script) and grep
-  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05 and 2026-11-29 runs found nothing except vanilla's
-  own `LanServerPinger` on NeoForge.
+  `net.minecraft.client|com.mojang.blaze3d|waterframes.client|waterui`. The 2026-11-05, 2026-11-29 and 2026-12-15 runs
+  found nothing except vanilla's own `LanServerPinger` on NeoForge.
 
 ### NeoForge (`me.srrapero720.waterframes.neoforge`, `me.srrapero720.waterui.neoforge`)
 - `NeoForgePlatform`: built by the ServiceLoader inside the mod constructor; takes the mod bus from `ModList`, keeps one
@@ -753,14 +784,15 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `RegisterPayloadHandlersEvent` (`registrar(DisplayNetwork.VERSION)`), registers the `PermissionNode`s on
   `PermissionGatherEvent.Nodes` and answers through `PermissionAPI.getPermission`. `installed`/`version` read
   `FMLLoader.getLoadingModList()` (safe from static initializers).
-- `WaterFramesNeoForge` (`@Mod`): `WaterFrames.init()`, commands, server `LevelEvent.Unload` → `DisplayTile.close`,
-  `PlayerLoggedInEvent` → `WaterFramesConfig.sync`.
+- `WaterFramesNeoForge` (`@Mod`, takes the mod bus): `WaterFrames.init()`, the `ItemHandler` block capability of the
+  five tile types (`InvWrapper`), commands, server `LevelEvent.Unload` → `DisplayTile.close`, `PlayerLoggedInEvent` →
+  `WaterFramesConfig.sync`.
 - `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
   listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
-  `WaterFramesClient.renderers`, client `LevelEvent.Unload` → `DisplayList.release`,
-  `ClientPauseChangeEvent.Post` → `DisplayList.paused` + `VideoOverlay.paused`, `ClientPlayerNetworkEvent.LoggingOut` →
-  `WaterFramesConfig.restore` + `VideoOverlay.release`, `ClientTickEvent.Post` → `VideoOverlay.tick`,
-  `RenderGuiEvent.Post` → `VideoOverlay.render`.
+  `WaterFramesClient.renderers`, `RegisterMenuScreensEvent` → `DisplayScreen::new`, client `LevelEvent.Unload` →
+  `DisplayList.release`, `ClientPauseChangeEvent.Post` → `DisplayList.paused` + `VideoOverlay.paused`,
+  `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore` + `VideoOverlay.release`, `ClientTickEvent.Post` →
+  `VideoOverlay.tick`, `RenderGuiEvent.Post` → `VideoOverlay.render`.
 - `WaterUINeoForge` (`@Mod(value = waterui, dist = CLIENT)`): `enqueueWork(WaterUI::bootstrap)` and the `UILoader`.
 
 ### Fabric (`me.srrapero720.waterframes.fabric`, `me.srrapero720.waterui.fabric`)
@@ -771,10 +803,10 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
   → `WaterFramesConfig.sync`.
 - `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
-  through `BlockEntityRenderers::register`, pause watch on `START_CLIENT_TICK` (`DisplayList` and `VideoOverlay`),
-  `END_CLIENT_TICK` → `VideoOverlay.tick`, `HudRenderCallback` → `VideoOverlay.render`,
-  `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` and
-  `VideoOverlay.release` on disconnect).
+  through `BlockEntityRenderers::register`, `MenuScreens.register` (widened by Fabric API) → `DisplayScreen::new`, pause
+  watch on `START_CLIENT_TICK` (`DisplayList` and `VideoOverlay`), `END_CLIENT_TICK` → `VideoOverlay.tick`,
+  `HudRenderCallback` → `VideoOverlay.render`, `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+
+  `WaterFramesConfig.restore` and `VideoOverlay.release` on disconnect).
 - `WaterUIFabric` (`client`, listed first): `WaterUI.bootstrap()` and a `UILoader` subclass implementing
   `IdentifiableResourceReloadListener` (`waterui:documents`) for `ResourceManagerHelper`.
 - ⚠ Known Fabric gaps (no API there): redstone dust does not bend into a display, a remote does not drop shields, NeoForge's
@@ -790,7 +822,8 @@ Fabric), WaterMedia 3. A port reproduces this list with the same names, keys and
 | Display blocks | Frame (any face, resizable, invisible model, both sides), Projector (projects ahead, resizable), TV, Big TV (hung on its back when flipped), TV Box (solid cube, window on the front) | `DisplayCaps` rows, one `DisplayBlock`, one `DisplayTile` (§2) |
 | Synced playback | Every viewer sees the same time: the server keeps a clock per display, clients follow its snapshots | `DisplayTile` clock + `MediaSyncPacket` (§2, §3) |
 | Playlist | Several media per display, sub-sources of a media, next/previous wrap, owner per entry | `DisplayData` playlist (§2), Sources tab (§5) |
-| Display screen | Tabs Sources, Render, Media, Redstone over a transport band (loop, play, stop, seek, reload, status) | `DisplayScreen` + `display.ui` (§5) |
+| Display screen | Tabs Sources, Render, Media, Redstone over a transport band (loop, play, stop, seek, reload, status); it closes past the control range | `DisplayScreen` + `display.ui` (§5) |
+| Display slot | One item at a time, only items of the `waterframes:display_items` tag (empty by default); filled from the hotbar beside it in the Sources tab, by shift click or by hoppers and pipes; dropped when the block breaks; hidden with the hotbar while the tag lists nothing and the slot is empty | `DisplayTile` (`Container`), `DisplayMenu` (§2), `tabs/sources.ui` (§5) |
 | Render settings | Size and anchor, rotation, alpha, brightness, render distance, projection distance, flips, both sides | `DisplayData` keys, Render tab |
 | Audio | Volume and range, mute, 3D stereo pair at the picture edges or plain head-locked sound, audio position (block, projection, centre), audio track and video quality pickers | `Display`, `DisplaySound`, `SourceWrapper` (§4, §7) |
 | Remote control | Sneak-use binds a display, use opens the remote screen within range, sneak-use in the air unbinds; buttons for power, mute, volume, channel, seek, playback | `RemoteControl`, `RemoteScreen` (§3, §5) |

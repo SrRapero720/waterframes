@@ -6,7 +6,7 @@ import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.common.block.data.DisplayCaps;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.item.RemoteControl;
-import me.srrapero720.waterframes.common.network.DisplayNetwork;
+import me.srrapero720.waterframes.platform.Platform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.FieldsAreNonnullByDefault;
 import net.minecraft.MethodsReturnNonnullByDefault;
@@ -14,9 +14,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -210,7 +212,9 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
 
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hit) {
-        if (player instanceof final ServerPlayer server && WaterFramesConfig.canInteractBlock(player, this)) DisplayNetwork.openScreen(server, pos, false);
+        // THE SCREEN IS A MENU: THE CLIENT BUILDS ITS COPY FROM THE POSITION AND FINDS THE TILE THERE
+        if (player instanceof final ServerPlayer server && WaterFramesConfig.canInteractBlock(player, this) && level.getBlockEntity(pos) instanceof final DisplayTile tile)
+            Platform.INSTANCE.openMenu(server, new SimpleMenuProvider((id, inventory, target) -> new DisplayMenu(id, inventory, tile), this.getName()), pos);
         return InteractionResult.SUCCESS;
     }
 
@@ -257,6 +261,13 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
     // ==========================================================================
     // BLOCK ENTITY
     // ==========================================================================
+
+    // THE SLOT DROPS ITS ITEM WHEN THE BLOCK GOES, NOT WHEN ONLY ITS STATE CHANGES
+    @Override
+    protected void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState, final boolean moved) {
+        Containers.dropContentsOnDestroy(state, newState, level, pos);
+        super.onRemove(state, level, pos, newState, moved);
+    }
 
     @Override
     public BlockEntity newBlockEntity(final BlockPos pos, final BlockState state) {

@@ -1,5 +1,6 @@
 package me.srrapero720.waterframes.platform;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -7,7 +8,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.ServiceLoader;
@@ -53,6 +58,18 @@ public interface Platform {
 
     /** Answer of the loader's permission API; a loader without one answers from the vanilla operator level. */
     boolean permission(ServerPlayer player, Permission permission);
+
+    /** Creates a menu type whose client copy is built from the block position the server opened it on. */
+    <M extends AbstractContainerMenu> MenuType<M> menuType(MenuFactory<M> factory);
+
+    /** Opens a menu to a player and tells his client the block position it belongs to. */
+    void openMenu(ServerPlayer player, MenuProvider provider, BlockPos pos);
+
+    /** Builds the client copy of a menu from the block position the server sent. */
+    @FunctionalInterface
+    interface MenuFactory<M extends AbstractContainerMenu> {
+        M create(int id, Inventory inventory, BlockPos pos);
+    }
 
     /** Directions a payload may travel. */
     enum Flow {

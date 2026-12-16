@@ -4,7 +4,7 @@ import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterui.format.UIEvent;
 import me.srrapero720.waterui.format.UIVar;
-import me.srrapero720.waterui.screen.WaterScreen;
+import me.srrapero720.waterui.screen.WaterContainerScreen;
 import me.srrapero720.waterframes.client.ui.Icons;
 import me.srrapero720.waterframes.client.ui.screen.widget.AnchorPicker;
 import me.srrapero720.waterframes.client.ui.screen.widget.SourceRow;
@@ -17,6 +17,7 @@ import me.srrapero720.waterui.widget.StateButton;
 import me.srrapero720.waterui.widget.Stepper;
 import me.srrapero720.waterui.widget.Switch;
 import me.srrapero720.waterui.widget.UIMediaPlayer;
+import me.srrapero720.waterframes.common.block.DisplayMenu;
 import me.srrapero720.waterframes.common.block.data.DisplayData;
 import me.srrapero720.waterframes.common.block.data.DisplayData.Entry;
 import me.srrapero720.waterframes.common.block.data.types.AudioPosition;
@@ -30,9 +31,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import org.watermedia.api.player.MRL;
@@ -52,14 +57,13 @@ import static me.srrapero720.waterui.core.Element.translatable;
 import static me.srrapero720.waterui.core.Element.translate;
 
 /**
- * Settings of a display, split into tabs. The strip on top picks the page, the player pane
- * on the right stays put whichever page is open, and the screen writes itself once the
- * player stops turning knobs, so there is no save button to forget. Saves travel as partial
- * tags: only what actually differs from the tile leaves the client. The tree lives in
- * {@code display_preview.ui} (plus one imported {@code .ui} per tab); this class registers the
- * variables and events, dresses the resolved widgets and owns the working playlist.
+ * Settings of a display, split into tabs over the transport band. The screen writes itself once the player stops
+ * turning knobs, so there is no save button to forget, and saves travel as partial tags: only what differs from the
+ * tile leaves the client. It is the screen of a {@link DisplayMenu}, so the slot of the display and the hotbar beside
+ * it move real items. The tree lives in {@code display.ui} and one imported {@code .ui} per tab. This class
+ * registers the variables and events, dresses the resolved widgets and owns the working playlist.
  */
-public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
+public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements ParentList.RowBinder {
     private static final int WIDTH = 300;
     private static final int HEIGHT = 227;
 
@@ -71,6 +75,8 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     private static final float TITLE = 0.75f;
     private static final float TITLE_SUB = 0.6f;
     private static final int SUB_INSET = 8;
+    // ACCEPTED ITEMS THE TOOLTIP OF AN EMPTY SLOT NAMES BEFORE IT CUTS THE LIST
+    private static final int SLOT_TOOLTIP_ITEMS = 8;
 
     public final DisplayTile tile;
 
@@ -105,7 +111,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     // ---- WIDGETS RESOLVED PER INFLATE (§13.2): THE DOCUMENT POSITIONS, THE SCREEN DRESSES.
     // A DOCUMENT A PACK BROKE RESOLVES NULL AND ITS SECTION CONTRIBUTES NOTHING (H4)
 
-    /** The declarative tab container from display_preview.ui; owns the strip, the bodies and the switch. */
+    /** The declarative tab container from display.ui, owner of the strip, the bodies and the switch. */
     private ParentTab parentTab;
     /** Which tab is open, kept across the re-inflate a resize triggers so the page does not reset. */
     private int activeTab;
@@ -126,8 +132,9 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
     // PLAYER THE PREVIEW IS WRAPPED AROUND, HELD AS Object THE WAY UIMediaPlayer TAKES IT
     private MediaPlayer previewOf;
 
-    public DisplayScreen(DisplayTile tile) {
-        super(WaterFrames.asResource("display"), WIDTH, HEIGHT);
+    public DisplayScreen(final DisplayMenu menu, final Inventory inventory, final Component title) {
+        super(WaterFrames.asResource("display"), WIDTH, HEIGHT, menu, inventory, title);
+        final DisplayTile tile = menu.tile;
         this.tile = tile;
         this.playlist = new ArrayList<>(tile.data.playlist);
 
@@ -207,6 +214,8 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerVar("delete_enabled", () -> selectedEntry != null && selectedEntry.source() == 0);
         this.registerVar("resize_x_tooltip", () -> this.ratioTooltip("waterframes.gui.resize.x", this.widthRatio()));
         this.registerVar("resize_y_tooltip", () -> this.ratioTooltip("waterframes.gui.resize.y", this.heightRatio()));
+        // THE SLOT AND THE HOTBAR BESIDE IT SHOW WHILE THE TAG TAKES SOMETHING OR THE SLOT STILL HOLDS AN ITEM TO TAKE OUT
+        this.registerVar("slot_ready", () -> menu.getSlot(DisplayMenu.DISPLAY_SLOT).hasItem() || BuiltInRegistries.ITEM.getTag(WaterFrames.DISPLAY_ITEMS).map(items -> items.size() > 0).orElse(false));
 
         this.registerUIEvent("toggleLoop", () -> tile.loop(true, !tile.data.loop));
         this.registerUIEvent("togglePlayback", () -> tile.setPause(true, !tile.data.paused));
@@ -248,7 +257,7 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         this.registerVar("max_projection_distance", WaterFramesConfig.maxProjDis());
         this.registerVar("max_volume", WaterFramesConfig.maxVol());
         this.registerVar("max_volume_distance", WaterFramesConfig.maxVolDis());
-        // THE EMBLEM IS AUTHORED IN display_preview.ui AS AN outsideAnchor ItemIcon; JAVA ONLY SUPPLIES THE STACK
+        // THE EMBLEM IS AN outsideAnchor ItemIcon OF display.ui, JAVA ONLY SUPPLIES THE STACK
         this.registerVar("emblem_item", new ItemStack(tile.getBlockState().getBlock()));
         this.registerVar("emblem_name", tile.getBlockState().getBlock().getName().getString());
 
@@ -315,6 +324,23 @@ public class DisplayScreen extends WaterScreen implements ParentList.RowBinder {
         String key = cachedLink ? "waterframes.gui.source.add"
                 : cachedQuery ? "waterframes.gui.source.search" : "waterframes.gui.source.hint";
         return List.of(translatable(key));
+    }
+
+    // AN EMPTY SLOT NAMES WHAT IT TAKES, THE ITEMS A DATAPACK PUT IN THE TAG
+    @UIVar("slot_tooltip")
+    public List<Component> slotTooltip() {
+        final List<Component> lines = new ArrayList<>();
+        lines.add(translatable("waterframes.gui.source.slot"));
+        BuiltInRegistries.ITEM.getTag(WaterFrames.DISPLAY_ITEMS).ifPresent(items -> {
+            for (final Holder<Item> item: items) {
+                if (lines.size() > SLOT_TOOLTIP_ITEMS) {
+                    lines.add(Component.literal("...").withStyle(ChatFormatting.GRAY));
+                    break;
+                }
+                lines.add(item.value().getDescription().copy().withStyle(ChatFormatting.GRAY));
+            }
+        });
+        return lines;
     }
 
     @UIVar("audio_pos_tooltip")

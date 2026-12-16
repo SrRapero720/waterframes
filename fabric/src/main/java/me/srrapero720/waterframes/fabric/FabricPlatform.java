@@ -7,16 +7,24 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
@@ -91,5 +99,31 @@ public final class FabricPlatform implements Platform {
     @Override
     public boolean permission(final ServerPlayer player, final Permission permission) {
         return permission.granted || player.hasPermissions(OPERATOR_LEVEL);
+    }
+
+    @Override
+    public <M extends AbstractContainerMenu> MenuType<M> menuType(final MenuFactory<M> factory) {
+        return new ExtendedScreenHandlerType<>(factory::create, BlockPos.STREAM_CODEC);
+    }
+
+    @Override
+    public void openMenu(final ServerPlayer player, final MenuProvider provider, final BlockPos pos) {
+        // FABRIC READS THE OPENING DATA FROM THE PROVIDER ITSELF, SO THE POSITION RIDES ON A WRAPPER
+        player.openMenu(new ExtendedScreenHandlerFactory<BlockPos>() {
+            @Override
+            public BlockPos getScreenOpeningData(final ServerPlayer target) {
+                return pos;
+            }
+
+            @Override
+            public Component getDisplayName() {
+                return provider.getDisplayName();
+            }
+
+            @Override
+            public AbstractContainerMenu createMenu(final int id, final Inventory inventory, final Player target) {
+                return provider.createMenu(id, inventory, target);
+            }
+        });
     }
 }

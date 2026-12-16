@@ -4,9 +4,9 @@ import me.srrapero720.waterframes.WaterFramesClient;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.client.display.Display;
-import me.srrapero720.waterframes.client.ui.screen.DisplayScreen;
 import me.srrapero720.waterframes.client.ui.screen.RemoteScreen;
 import me.srrapero720.waterframes.common.block.DisplayBlock;
+import me.srrapero720.waterframes.common.block.DisplayMenu;
 import me.srrapero720.waterframes.common.block.data.DisplayCaps;
 import me.srrapero720.waterframes.common.block.data.DisplayData;
 import me.srrapero720.waterframes.common.block.data.types.PositionHorizontal;
@@ -34,6 +34,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -57,14 +60,18 @@ import java.util.Set;
 /**
  * The one block entity behind every display. On the server it owns the media session: a
  * WaterMedia clock that keeps the timeline and whose snapshots it ships to the viewers. On the
- * client it owns the {@link Display}, the player that follows that session and draws it.
+ * client it owns the {@link Display}, the player that follows that session and draws it. Its one item slot lives on
+ * the server only: an open {@link DisplayMenu} shows it to its viewer.
  */
-public class DisplayTile extends BlockEntity {
+public class DisplayTile extends BlockEntity implements Container {
     private static final Marker IT = MarkerManager.getMarker(DisplayTile.class.getSimpleName());
     // TICKS BETWEEN TWO SNAPSHOTS OF AN UNCHANGED CLOCK; IT COVERS A VIEWER THAT LOADED THE CHUNK IN BETWEEN
     private static final int SYNC_HEARTBEAT_TICKS = 20;
     /** How far the transport keys and a scroll over the seek bar jump, in milliseconds. */
     public static final long SKIP_MS = 5_000;
+    /** Items the slot holds at once. */
+    public static final int SLOT_LIMIT = 1;
+    private static final String ITEM_KEY = "item";
 
     // A VIEWER REPORT SHORTER THAN THIS IS NOISE OR A FORGERY, NO MEDIA ENDS THAT FAST
     private static final long MIN_REPORT_MS = 100;
@@ -98,6 +105,8 @@ public class DisplayTile extends BlockEntity {
 
     // COMPARATOR OUTPUT, DERIVED EVERY TICK ON THE SERVER AND NEVER SAVED
     private int analogRedstoneLevel;
+    // THE SLOT, SAVED BUT NEVER SENT TO THE VIEWERS OF THE BLOCK
+    private ItemStack item = ItemStack.EMPTY;
 
     public DisplayTile(final BlockEntityType<?> type, final BlockPos pos, final BlockState state) {
         super(type, pos, state);
@@ -265,9 +274,9 @@ public class DisplayTile extends BlockEntity {
         this.cleanDisplay();
     }
 
-    /** Opens this display's settings or remote screen. Client-only: no server caller ever links its body. */
-    public void openScreen(final boolean remote) {
-        WaterFramesClient.openScreen(this, remote ? RemoteScreen::new : DisplayScreen::new);
+    /** Opens the remote screen of this display. Client-only: no server caller ever links its body. */
+    public void openRemote() {
+        WaterFramesClient.openScreen(this, RemoteScreen::new);
     }
 
     // ==========================================================================
@@ -354,6 +363,42 @@ public class DisplayTile extends BlockEntity {
         if (this.level == null) return;
         this.level.blockEntityChanged(this.getBlockPos());
         this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), DisplayBlock.UPDATE_ALL);
+    }
+
+    // THE ONE SLOT, AS A VANILLA CONTAINER: HOPPERS AND PIPES OF BOTH LOADERS USE IT THROUGH HERE
+    @Override public int getContainerSize() { return 1; }
+    @Override public boolean isEmpty() { return this.item.isEmpty(); }
+    @Override public ItemStack getItem(final int slot) { return this.item; }
+    @Override public int getMaxStackSize() { return SLOT_LIMIT; }
+    // AN EMPTY SLOT ONLY: VANILLA HOPPERS MERGE UP TO THE STACK SIZE OF THE ITEM, NOT THE LIMIT OF THE CONTAINER
+    @Override public boolean canPlaceItem(final int slot, final ItemStack stack) { return this.item.isEmpty() && stack.is(WaterFrames.DISPLAY_ITEMS); }
+    @Override public boolean stillValid(final Player player) { return Container.stillValidBlockEntity(this, player); }
+
+    @Override
+    public ItemStack removeItem(final int slot, final int amount) {
+        final ItemStack taken = this.item.split(amount);
+        if (!taken.isEmpty()) this.setChanged();
+        return taken;
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(final int slot) {
+        final ItemStack taken = this.item;
+        this.item = ItemStack.EMPTY;
+        return taken;
+    }
+
+    @Override
+    public void setItem(final int slot, final ItemStack stack) {
+        this.item = stack;
+        stack.limitSize(this.getMaxStackSize(stack));
+        this.setChanged();
+    }
+
+    @Override
+    public void clearContent() {
+        this.item = ItemStack.EMPTY;
+        this.setChanged();
     }
 
     // ==========================================================================
@@ -448,6 +493,7 @@ public class DisplayTile extends BlockEntity {
     @Override
     protected void saveAdditional(final CompoundTag nbt, final HolderLookup.Provider registries) {
         this.data.save(nbt, this);
+        nbt.put(ITEM_KEY, this.item.saveOptional(registries));
         super.saveAdditional(nbt, registries);
     }
 
@@ -458,6 +504,7 @@ public class DisplayTile extends BlockEntity {
         // NEW MEDIA MEANS A NEW SESSION: A SNAPSHOT HEARD FOR THE OLD ONE MUST NOT START THE NEXT PLAYER. THE
         // SERVER SENDS THIS DATA BEFORE THE NEW CLOCK SPEAKS, SO WHAT ARRIVES AFTERWARDS IS THE RIGHT SNAPSHOT
         if (!before.equals(this.data.getUrl() + '#' + this.data.getSource())) this.pendingSync = null;
+        this.item = ItemStack.parseOptional(registries, nbt.getCompound(ITEM_KEY));
         super.loadAdditional(nbt, registries);
     }
 
@@ -467,11 +514,13 @@ public class DisplayTile extends BlockEntity {
         return true;
     }
 
-    // THE WHOLE DATA TRAVELS TO THE CLIENT, WHICH ONLY LOADS IT: A RENDER-ONLY LEVEL (CREATE CONTRAPTIONS)
-    // CANNOT TAKE A DIRTY MARK, AND A CLIENT HAS NOTHING TO BROADCAST
+    // THE DATA TRAVELS TO THE CLIENT, WHICH ONLY LOADS IT: A RENDER-ONLY LEVEL (CREATE CONTRAPTIONS) CANNOT TAKE A
+    // DIRTY MARK, AND A CLIENT HAS NOTHING TO BROADCAST. THE SLOT STAYS BEHIND, AN OPEN MENU SYNCS IT TO ITS VIEWER
     @Override
     public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
-        return super.saveWithFullMetadata(registries);
+        final CompoundTag tag = super.saveWithFullMetadata(registries);
+        tag.remove(ITEM_KEY);
+        return tag;
     }
 
     @Override

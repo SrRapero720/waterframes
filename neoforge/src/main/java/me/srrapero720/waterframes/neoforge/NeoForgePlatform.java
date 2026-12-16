@@ -4,6 +4,7 @@ import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.common.network.DisplayNetwork;
 import me.srrapero720.waterframes.platform.Permission;
 import me.srrapero720.waterframes.platform.Platform;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -12,13 +13,17 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadHandler;
@@ -123,5 +128,15 @@ public final class NeoForgePlatform implements Platform {
     @Override
     public boolean permission(final ServerPlayer player, final Permission permission) {
         return PermissionAPI.getPermission(player, this.nodes.get(permission));
+    }
+
+    @Override
+    public <M extends AbstractContainerMenu> MenuType<M> menuType(final MenuFactory<M> factory) {
+        return IMenuTypeExtension.create((id, inventory, data) -> factory.create(id, inventory, data.readBlockPos()));
+    }
+
+    @Override
+    public void openMenu(final ServerPlayer player, final MenuProvider provider, final BlockPos pos) {
+        player.openMenu(provider, pos);
     }
 }

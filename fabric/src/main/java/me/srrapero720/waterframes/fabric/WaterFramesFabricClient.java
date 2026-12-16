@@ -1,8 +1,10 @@
 package me.srrapero720.waterframes.fabric;
 
+import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.WaterFramesClient;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.client.display.DisplayList;
+import me.srrapero720.waterframes.client.ui.screen.DisplayScreen;
 import me.srrapero720.waterframes.client.video.VideoOverlay;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -10,6 +12,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -26,6 +29,7 @@ public final class WaterFramesFabricClient implements ClientModInitializer {
         for (final FabricPlatform.Receiver<?> receiver: FabricPlatform.RECEIVERS) receive(receiver);
         WaterFramesClient.init();
         WaterFramesClient.renderers(BlockEntityRenderers::register);
+        MenuScreens.register(WaterFrames.DISPLAY_MENU.get(), DisplayScreen::new);
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             if (client.isPaused() == paused) return;
             paused = client.isPaused();

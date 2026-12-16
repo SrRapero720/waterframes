@@ -1,6 +1,7 @@
 package me.srrapero720.waterframes;
 
 import me.srrapero720.waterframes.common.block.DisplayBlock;
+import me.srrapero720.waterframes.common.block.DisplayMenu;
 import me.srrapero720.waterframes.common.block.data.DisplayCaps;
 import me.srrapero720.waterframes.common.block.entity.DisplayTile;
 import me.srrapero720.waterframes.common.compat.sable.SableCompat;
@@ -20,6 +21,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -48,6 +51,8 @@ public final class WaterFrames {
     public static final Logger LOGGER = LogManager.getLogger(ID);
     // SCHEMES THAT LEAD TO A SITE; ANYTHING ELSE (A PATH, file:, jar:, WATERMEDIA'S water://local) READS THE VIEWER'S DISK OR SHARES
     private static final Set<String> SITE_SCHEMES = Set.of("http", "https", "rtmp", "rtmps", "rtsp", "rtsps");
+    /** Items the slot of a display takes. The tag ships empty for datapacks to fill. */
+    public static final TagKey<Item> DISPLAY_ITEMS = TagKey.create(Registries.ITEM, asResource("display_items"));
 
     // ==========================================================================
     // REGISTRY ENTRIES, IN DEPENDENCY ORDER: A LOADER MAY REGISTER EACH ONE THE MOMENT IT IS DECLARED
@@ -73,6 +78,9 @@ public final class WaterFrames {
     public static final Supplier<BlockEntityType<DisplayTile>> TILE_BIG_TV = tile("big_tv", BIG_TV);
     public static final Supplier<BlockEntityType<DisplayTile>> TILE_PROJECTOR = tile("projector", PROJECTOR);
     public static final Supplier<BlockEntityType<DisplayTile>> TILE_FRAME = tile("frame", FRAME);
+
+    // MENUS
+    public static final Supplier<MenuType<DisplayMenu>> DISPLAY_MENU = register(Registries.MENU, "display", () -> Platform.INSTANCE.menuType(DisplayMenu::new));
 
     // ITEMS
     public static final Supplier<Item> REMOTE_ITEM = register(Registries.ITEM, "remote", () -> new RemoteControl(new Item.Properties().stacksTo(1).rarity(Rarity.RARE).fireResistant()));

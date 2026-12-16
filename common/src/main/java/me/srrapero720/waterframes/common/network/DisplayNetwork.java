@@ -15,7 +15,7 @@ import me.srrapero720.waterframes.common.network.packets.MediaReportPacket;
 import me.srrapero720.waterframes.common.network.packets.MediaSyncPacket;
 import me.srrapero720.waterframes.common.network.packets.MutePacket;
 import me.srrapero720.waterframes.common.network.packets.NextPacket;
-import me.srrapero720.waterframes.common.network.packets.OpenScreenPacket;
+import me.srrapero720.waterframes.common.network.packets.OpenRemotePacket;
 import me.srrapero720.waterframes.common.network.packets.OverlayPacket;
 import me.srrapero720.waterframes.common.network.packets.PausePacket;
 import me.srrapero720.waterframes.common.network.packets.PositionPacket;
@@ -47,7 +47,7 @@ import static me.srrapero720.waterframes.WaterFrames.LOGGER;
 public final class DisplayNetwork {
     private static final Marker IT = MarkerManager.getMarker(DisplayNetwork.class.getSimpleName());
     /** Protocol version; bump on any payload or codec change. NeoForge rejects a mismatched client while it joins. */
-    public static final String VERSION = "10";
+    public static final String VERSION = "11";
 
     // REPEATABLE ANOMALIES LOG THEIR FIRST OCCURRENCE ONLY; HANDLERS RUN ON THE MAIN THREAD
     private static boolean rejectWarned;
@@ -77,7 +77,7 @@ public final class DisplayNetwork {
         platform.payload(MediaReportPacket.TYPE, MediaReportPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onMediaReport);
         platform.payload(DataSyncPacket.TYPE, DataSyncPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onData);
         platform.payload(DataListSyncPacket.TYPE, DataListSyncPacket.CODEC, Flow.SERVERBOUND, DisplayNetwork::onData);
-        platform.payload(OpenScreenPacket.TYPE, OpenScreenPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOpenScreen);
+        platform.payload(OpenRemotePacket.TYPE, OpenRemotePacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onOpenRemote);
         platform.payload(ConfigSyncPacket.TYPE, ConfigSyncPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onConfigSync);
         platform.payload(ReloadAllPacket.TYPE, ReloadAllPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onReloadAll);
         platform.payload(VideoPacket.TYPE, VideoPacket.CODEC, Flow.CLIENTBOUND, DisplayNetwork::onVideo);
@@ -88,9 +88,9 @@ public final class DisplayNetwork {
     // PUBLIC API: SENDING
     // ==========================================================================
 
-    /** Asks a single player to open a display GUI; callers must have checked permissions first. */
-    public static void openScreen(final ServerPlayer player, final BlockPos pos, final boolean remote) {
-        Platform.INSTANCE.toPlayer(player, new OpenScreenPacket(pos, remote));
+    /** Asks a single player to open the remote screen of a display, once the caller checked his permissions. */
+    public static void openRemote(final ServerPlayer player, final BlockPos pos) {
+        Platform.INSTANCE.toPlayer(player, new OpenRemotePacket(pos));
     }
 
     /** Pushes a payload to everyone who can see the block, which is everyone who cares about it. */
@@ -134,10 +134,10 @@ public final class DisplayNetwork {
                 && level.getChunkSource().chunkMap.getPlayers(new ChunkPos(tile.getBlockPos()), false).contains(server)) tile.report(packet.duration(), packet.live());
     }
 
-    // tile.openScreen IS CLIENT-ONLY, SO THE UI CLASSES ARE NEVER LINKED ON A DEDICATED SERVER
-    private static void onOpenScreen(final OpenScreenPacket packet, final Player player) {
+    // tile.openRemote IS CLIENT-ONLY, SO THE UI CLASSES ARE NEVER LINKED ON A DEDICATED SERVER
+    private static void onOpenRemote(final OpenRemotePacket packet, final Player player) {
         final DisplayTile tile = tile(packet.pos(), player);
-        if (tile != null) tile.openScreen(packet.remote());
+        if (tile != null) tile.openRemote();
     }
 
     // DisplayList IS CLIENT-ONLY AND THIS BODY ONLY RUNS ON A CLIENT, SO A DEDICATED SERVER NEVER LINKS IT

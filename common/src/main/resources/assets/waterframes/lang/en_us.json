@@ -158,6 +158,7 @@
     "waterframes.gui.source.delete": "Delete the selected source",
     "waterframes.gui.source.copy_from": "Copy a playlist from another display",
     "waterframes.gui.source.copy_to": "Copy this playlist to another display",
+    "waterframes.gui.source.slot": "Accepts",
     "waterframes.gui.source.unknown": "unknown",
 
     "waterframes.gui.mute": "mute",

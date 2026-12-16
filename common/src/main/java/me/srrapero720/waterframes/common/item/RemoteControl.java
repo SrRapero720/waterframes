@@ -66,7 +66,7 @@ public class RemoteControl extends Item {
         final BlockPos pos = data.pos();
         if (data.matches(level, pos) && WaterFrames.getDistance(level, pos, player.position()) < WaterFramesConfig.maxRcDis()) {
             if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof DisplayTile) {
-                if (player instanceof final ServerPlayer server) DisplayNetwork.openScreen(server, pos, true);
+                if (player instanceof final ServerPlayer server) DisplayNetwork.openRemote(server, pos);
                 return InteractionResultHolder.success(stack);
             }
             feedback(player, "waterframes.remote.distance.failed", ChatFormatting.RED, 0.75f);

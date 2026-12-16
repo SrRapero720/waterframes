@@ -4,6 +4,7 @@ import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterframes.WaterFramesClient;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.client.display.DisplayList;
+import me.srrapero720.waterframes.client.ui.screen.DisplayScreen;
 import me.srrapero720.waterframes.client.video.VideoOverlay;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -13,6 +14,7 @@ import net.neoforged.neoforge.client.event.ClientPauseChangeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -28,6 +30,7 @@ public final class WaterFramesNeoForgeClient {
         // SETUP LISTENERS RUN IN PARALLEL ACROSS MODS; THE QUEUE PUTS THE BOOT ON THE MAIN THREAD, AFTER WATERUI'S
         bus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(WaterFramesClient::init));
         bus.addListener(EntityRenderersEvent.RegisterRenderers.class, event -> WaterFramesClient.renderers(event::registerBlockEntityRenderer));
+        bus.addListener(RegisterMenuScreensEvent.class, event -> event.register(WaterFrames.DISPLAY_MENU.get(), DisplayScreen::new));
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> {
             if (event.getLevel().isClientSide()) DisplayList.release();
         });
