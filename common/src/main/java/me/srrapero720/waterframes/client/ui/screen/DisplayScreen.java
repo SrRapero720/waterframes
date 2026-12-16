@@ -59,9 +59,9 @@ import static me.srrapero720.waterui.core.Element.translate;
 /**
  * Settings of a display, split into tabs over the transport band. The screen writes itself once the player stops
  * turning knobs, so there is no save button to forget, and saves travel as partial tags: only what differs from the
- * tile leaves the client. It is the screen of a {@link DisplayMenu}, so the slot of the display and the hotbar beside
- * it move real items. The tree lives in {@code display.ui} and one imported {@code .ui} per tab. This class
- * registers the variables and events, dresses the resolved widgets and owns the working playlist.
+ * tile leaves the client. It is the screen of a {@link DisplayMenu}, whose read only slot shows what the display holds.
+ * The tree lives in {@code display.ui} and one imported {@code .ui} per tab. This class registers the variables and
+ * events, dresses the resolved widgets and owns the working playlist.
  */
 public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements ParentList.RowBinder {
     private static final int WIDTH = 300;
@@ -214,7 +214,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         this.registerVar("delete_enabled", () -> selectedEntry != null && selectedEntry.source() == 0);
         this.registerVar("resize_x_tooltip", () -> this.ratioTooltip("waterframes.gui.resize.x", this.widthRatio()));
         this.registerVar("resize_y_tooltip", () -> this.ratioTooltip("waterframes.gui.resize.y", this.heightRatio()));
-        // THE SLOT AND THE HOTBAR BESIDE IT SHOW WHILE THE TAG TAKES SOMETHING OR THE SLOT STILL HOLDS AN ITEM TO TAKE OUT
+        // THE SLOT SHOWS WHILE THE TAG TAKES SOMETHING OR IT STILL HOLDS AN ITEM TO TAKE OUT
         this.registerVar("slot_ready", () -> menu.getSlot(DisplayMenu.DISPLAY_SLOT).hasItem() || BuiltInRegistries.ITEM.getTag(WaterFrames.DISPLAY_ITEMS).map(items -> items.size() > 0).orElse(false));
 
         this.registerUIEvent("toggleLoop", () -> tile.loop(true, !tile.data.loop));
@@ -326,7 +326,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         return List.of(translatable(key));
     }
 
-    // AN EMPTY SLOT NAMES WHAT IT TAKES, THE ITEMS A DATAPACK PUT IN THE TAG
+    // AN EMPTY SLOT TELLS HOW TO FILL IT AND WITH WHAT, THE ITEMS A DATAPACK PUT IN THE TAG
     @UIVar("slot_tooltip")
     public List<Component> slotTooltip() {
         final List<Component> lines = new ArrayList<>();

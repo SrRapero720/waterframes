@@ -149,6 +149,9 @@ normal, pestaña o diálogo (§1, "una UI es una UI").
 - `enabled=false` lo deja sin clics; un slot del menú apagado (`isActive()` falso) o un índice fuera del menú pinta solo el
   marco (el índice inválido registra un ERROR, una vez por elemento).
 - Fuera de una pantalla contenedor es un marco vacío sin entrada: la propiedad `slot` queda inerte, sin error.
+- Un slot de solo lectura lo decide el menú del host: con `mayPlace` y `mayPickup` falsos ningún clic lo mueve (ni en
+  el servidor ni en la predicción del cliente) y con `isHighlightable` falso no se resalta, pero sigue pintando el item y
+  su tooltip. La pantalla de los displays lo usa para mostrar la memoria del bloque.
 
 ### 7.3 Entrada
 
@@ -177,7 +180,6 @@ normal, pestaña o diálogo (§1, "una UI es una UI").
 - El modo pantalla táctil de vanilla no está soportado (arrastrar y soltar un stack con un toque).
 - Un `ItemSlot` dentro de una fila de `ParentList` se pinta pero no recibe clics: `pick` no entra en las filas.
 - Un elemento externo bajo el panel necesita alto GUI libre: a escala automática 720p, 1440p y 4K dan 240 px de alto y
-  1366x768 da 256, así que la barra rápida de un panel de 227 px se corta. La pantalla de los displays la pone dentro del
-  panel, en la fila inferior de Fuentes junto al slot del display.
+  1366x768 da 256, así que una barra rápida bajo un panel de 227 px se corta. Los slots del jugador van dentro del panel.
 - **Propuesta:** un tag `SlotGrid` (`from`, `count`, `columns`) que genere una rejilla de `ItemSlot`, para no escribir
   los 36 slots del inventario del jugador uno por uno.

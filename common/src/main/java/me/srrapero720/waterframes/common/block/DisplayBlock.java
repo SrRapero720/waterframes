@@ -14,6 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -214,8 +216,38 @@ public final class DisplayBlock extends BaseEntityBlock implements SimpleWaterlo
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hit) {
         // THE SCREEN IS A MENU: THE CLIENT BUILDS ITS COPY FROM THE POSITION AND FINDS THE TILE THERE
         if (player instanceof final ServerPlayer server && WaterFramesConfig.canInteractBlock(player, this) && level.getBlockEntity(pos) instanceof final DisplayTile tile)
-            Platform.INSTANCE.openMenu(server, new SimpleMenuProvider((id, inventory, target) -> new DisplayMenu(id, inventory, tile), this.getName()), pos);
+            Platform.INSTANCE.openMenu(server, new SimpleMenuProvider((id, inventory, target) -> new DisplayMenu(id, tile), this.getName()), pos);
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Sneaking use of a display with the main hand: an item of {@link WaterFrames#DISPLAY_ITEMS} goes into its slot, an
+     * empty hand takes the slot out. A loader hook (NeoForge {@code RightClickBlock}, Fabric {@code UseBlockCallback}),
+     * since vanilla never asks the block when a sneaking player holds an item. {@code PASS} leaves the click to vanilla.
+     */
+    public static InteractionResult sneakUse(final Player player, final Level level, final InteractionHand hand, final BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND || !player.isSecondaryUseActive() || player.isSpectator()) return InteractionResult.PASS;
+        final BlockPos pos = hit.getBlockPos();
+        if (!(level.getBlockEntity(pos) instanceof final DisplayTile tile)) return InteractionResult.PASS;
+        final ItemStack stack = player.getMainHandItem();
+        if (!stack.isEmpty() && !stack.is(WaterFrames.DISPLAY_ITEMS)) return InteractionResult.PASS;
+
+        // THE CLIENT NEVER SEES THE SLOT: IT SWINGS FOR AN INSERT AND LEAVES A TAKE OUT TO VANILLA, THE SERVER DECIDES BOTH
+        if (level.isClientSide) return stack.isEmpty() ? InteractionResult.PASS : InteractionResult.SUCCESS;
+        if (!WaterFramesConfig.canInteractBlock(player, tile.getDisplayBlock())) return InteractionResult.PASS;
+
+        // INSERT ONE INTO AN EMPTY SLOT OR TAKE IT OUT INTO THE EMPTY HAND, ANYTHING ELSE GOES ON AS A PLAIN CLICK
+        if (!stack.isEmpty() && tile.canPlaceItem(0, stack)) {
+            tile.setItem(0, stack.consumeAndReturn(DisplayTile.SLOT_LIMIT, player));
+            level.playSound(null, pos, SoundEvents.CHISELED_BOOKSHELF_INSERT, SoundSource.BLOCKS, 1f, 1f);
+            return InteractionResult.SUCCESS;
+        }
+        if (stack.isEmpty() && !tile.isEmpty()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, tile.removeItem(0, DisplayTile.SLOT_LIMIT));
+            level.playSound(null, pos, SoundEvents.CHISELED_BOOKSHELF_PICKUP, SoundSource.BLOCKS, 1f, 1f);
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
     }
 
     // ==========================================================================

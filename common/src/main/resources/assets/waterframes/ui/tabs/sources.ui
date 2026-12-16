@@ -29,17 +29,6 @@ Parent[orientation=HORIZONTAL, align=CENTER, spacing=2, width=FILL] {
     Button[width=18, height=18, icon=icon_copy_to, enabled=false, tooltip="translatable:waterframes.gui.source.copy_to"]
     Button[id="sources/delete", width=18, height=18, icon=icon_delete, tooltip="translatable:waterframes.gui.source.delete", enabled=delete_enabled, onClick=deleteSource()]
     Spacer[width=FILL, height=FILL]
-    // PLAYER HOTBAR (SLOTS 28 TO 36 OF DisplayMenu) AND THE DISPLAY SLOT (0), HIDDEN WHILE THE waterframes:display_items TAG TAKES NOTHING
-    Parent[id="sources/hotbar", orientation=HORIZONTAL, spacing=0, padding=0, visible=slot_ready] {
-        ItemSlot[slot=28]
-        ItemSlot[slot=29]
-        ItemSlot[slot=30]
-        ItemSlot[slot=31]
-        ItemSlot[slot=32]
-        ItemSlot[slot=33]
-        ItemSlot[slot=34]
-        ItemSlot[slot=35]
-        ItemSlot[slot=36]
-    }
-    ItemSlot[id="sources/slot", slot=0, margin={0, 0, 0, 6}, visible=slot_ready, tooltip=slot_tooltip]
+    // DISPLAY SLOT (INDEX 0 OF DisplayMenu), READ ONLY AND HIDDEN WHILE THE waterframes:display_items TAG TAKES NOTHING
+    ItemSlot[id="sources/slot", slot=0, visible=slot_ready, tooltip=slot_tooltip]
 }

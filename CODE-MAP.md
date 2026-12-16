@@ -15,7 +15,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
 
 - 2026-12-03: the five release secrets exist. `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` are browser cookies
   of authors.curseforge.com, renew both when the description sync answers 401 or 403.
-- 2026-12-14 (owner): pending, rename WaterUI to NeXusUI.
+- 2026-12-16: `UI-SPEC.md` still names the spec WaterUI (title and identity lines). Renaming it to NeXusUI waits for
+  the owner (§0 "Never edit UI-SPEC.md").
 
 ## SCRAPPED IDEAS
 
@@ -55,6 +56,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
     (`me.srrapero720.waterui`, side CLIENT). Fabric keeps one mod per jar, so there `waterframes` `provides` `waterui`.
     ⚠ INVARIANT: `grep me.srrapero720.waterframes` under every `waterui/**` (common and loader packages) stays
     empty; WaterFrames extends the toolkit from `client/ui/**` and registers its tags in `ScreenWidgets`.
+  - Naming (owner, 2026-12-16): the code keeps the WaterUI name (`me.srrapero720.waterui`, mod id `waterui`), while
+    the `.ui` spec and its public identity are NeXusUI, the name future implementations of the spec carry.
   - `UI-SPEC.md` is the normative format of the `.ui` documents; the code homologates to it. Behaviour added by the
     implementation ahead of the spec is logged in `UI-OUTSPEC.md` (Spanish) until the owner folds it into the spec.
     ⚠ Never edit `UI-SPEC.md` without the owner's permission.
@@ -170,6 +173,12 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - Interaction: a `RemoteControl` bound to this block toggles playback on the server after `canControl`, and sparkles on
   the client; anything else opens a `DisplayMenu` after `canInteractBlock` (`Platform.openMenu` with a
   `SimpleMenuProvider` titled with the block name and the position as opening data).
+- `sneakUse(player, level, hand, hit)` (static, loader hook: NeoForge `PlayerInteractEvent.RightClickBlock`, Fabric
+  `UseBlockCallback`, since vanilla never asks the block when a sneaking player holds an item): with the main hand, a
+  sneaking player puts one item of `DISPLAY_ITEMS` into an empty slot or takes the slot out into an empty hand, after
+  `canInteractBlock`, with the chiseled bookshelf sounds. Anything else is `PASS` (a sneaking empty hand on an empty slot
+  still opens the screen). The client never sees the slot: it answers `SUCCESS` for an insert (arm swing) and leaves a
+  take out to vanilla, the server decides both.
 - `onRemove` drops the slot of the tile (`Containers.dropContentsOnDestroy`) when the block goes, not on a state change.
 - Redstone: `canConnectRedstone` on the facing side (NeoForge loader hook, dust ignores it on Fabric); `neighborChanged`
   stores `POWERED` and, server side, pauses on the rising edge (`data.redstonePaused = true`) and resumes on the falling
@@ -222,13 +231,12 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - ↪ Server-side change: mutate `data`, call `setDirty()`; the clock reconciles on the next tick.
 
 ### `DisplayMenu` (`common/block`)
-- Menu of the display screen. Slots: 0 the display slot (`DISPLAY_SLOT`), 1 to 27 the inventory rows, 28 to 36 the
-  hotbar; `tabs/sources.ui` binds its `ItemSlot`s to these literal indexes. Constructors: server `(id, inventory, tile)`
-  over the tile itself, client `(id, inventory, pos)` (the `Platform.MenuFactory`) over a `SimpleContainer(1)` and the
-  client tile at that position. The display slot overrides `mayPlace` (the tag) and `getMaxStackSize` (`SLOT_LIMIT`) so
-  the client predicts what the server takes.
-- `quickMoveStack`: the display slot empties into the inventory (hotbar end first, vanilla order), any other slot fills
-  the display slot. `stillValid`: tile not removed and `WaterFramesConfig.canControl`, so the screen stays open as far as
+- Menu of the display screen with one slot (`DISPLAY_SLOT` 0) that mirrors the display slot, so the screen shows what
+  it holds. Read only on both sides: `mayPlace` and `mayPickup` false, `isHighlightable` false, `quickMoveStack` moves
+  nothing. Items go in and out through `DisplayBlock.sneakUse`. Constructors: server `(id, tile)` over the tile itself,
+  client `(id, inventory, pos)` (the `Platform.MenuFactory`) over a `SimpleContainer(1)` and the client tile at that
+  position.
+- `stillValid`: tile not removed and `WaterFramesConfig.canControl`, so the screen stays open as far as
   the controls reach (32 blocks by default) and closes past that.
 
 ### `DisplayData` (`common/block/data`)
@@ -518,9 +526,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/ `status_tooltip`
   (`SourceRow.statusIcon/describe`), `submit_enabled`/`submit_icon`, `delete_enabled`,
   `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `spatial_audio`, `pos_x`/`pos_y`, `slot_ready` (the display slot
-  holds an item or the tag lists any, else the slot and the hotbar hide), every knob as a supplier over `tile.data`.
+  holds an item or the tag lists any, else the slot hides), every knob as a supplier over `tile.data`.
   `@UIVar`: `time`, `duration`, `loop_tooltip`, `playback_tooltip`, `mute_tooltip`, `submit_tooltip`, `slot_tooltip`
-  (`waterframes.gui.source.slot` plus the names of the tag items, cut after `SLOT_TOOLTIP_ITEMS` 8),
+  (empty slot only: `waterframes.gui.source.slot`, how to fill it, plus the tag items, cut after `SLOT_TOOLTIP_ITEMS` 8),
   `audio_pos_tooltip`. Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `max_*`, `emblem_item`,
   `emblem_name`.
 - Events: `toggleLoop`, `togglePlayback`, `toggleMute`, `stop`, `rewind`/`fastForward` (`tile.skip(±SKIP_MS)`), `reload`,
@@ -574,7 +582,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `display_preview.ui`: the variant with a 120 px player pane on the right (`MediaPlayer display/preview`, now-playing
   `Text`s, `SeekBar`, a 4x2 `Grid` keypad). Loaded by nothing since `ef468aa`.
 - `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer with copy and
-  delete buttons, the player hotbar `sources/hotbar` (`ItemSlot` 28 to 36) and the display slot `sources/slot` (0)),
+  delete buttons and the read only display slot `sources/slot` (`ItemSlot` 0)),
   `tabs/render.ui` (size steppers with ratio buttons, sliders, anchor picker, switches), `tabs/media.ui` (thumbnail,
   volume sliders, mute, `media/spatial_audio` switch, audio position, disabled placeholders), `tabs/redstone.ui` (static),
   `dialogs/search.ui`, `dialogs/search_result.ui`, `dialogs/upload.ui`, `widgets/source_entry.ui` (`dragThumbId=grip`,
@@ -721,8 +729,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
   panel and every element. `slotClicked` (protected) → `gameMode.handleInventoryMouseClick`; `paintSlot` (public, called
   by `ItemSlot`) paints item, decorations, empty silhouette and spread previews. The carried stack draws at
   `floatDepth()`, the hovered item tooltip after the layers. `onClose` → `player.closeContainer()`, `removed` →
-  `menu.removed`. `DisplayScreen` is its one user, checked in game on both loaders on 2026-12-15 (pick up, place,
-  shift move both ways, number key swap, refused items, empty slot tooltip).
+  `menu.removed`. Checked in game on both loaders on 2026-12-15 with an interactive slot (pick up, place, shift move
+  both ways, number key swap, refused items, empty slot tooltip). `DisplayScreen` is its one user, now over a read only
+  slot.
 
 ## 7. Audio: sinks and tracks
 - WaterMedia gives every spatial `ALEngine` sinks:
@@ -785,7 +794,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `PermissionGatherEvent.Nodes` and answers through `PermissionAPI.getPermission`. `installed`/`version` read
   `FMLLoader.getLoadingModList()` (safe from static initializers).
 - `WaterFramesNeoForge` (`@Mod`, takes the mod bus): `WaterFrames.init()`, the `ItemHandler` block capability of the
-  five tile types (`InvWrapper`), commands, server `LevelEvent.Unload` → `DisplayTile.close`, `PlayerLoggedInEvent` →
+  five tile types (`InvWrapper`), `PlayerInteractEvent.RightClickBlock` → `DisplayBlock.sneakUse` (a non-`PASS` result
+  cancels the event with that result), commands, server `LevelEvent.Unload` → `DisplayTile.close`, `PlayerLoggedInEvent` →
   `WaterFramesConfig.sync`.
 - `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
   listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
@@ -800,7 +810,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   in `PayloadTypeRegistry.playS2C/playC2S`, serverbound receivers at once, clientbound ones recorded in `RECEIVERS`
   (`Receiver(type, handler)`) for the client entry; `toChunk` walks `PlayerLookup.tracking`; `permission` = `granted` or
   op level 2 (no Fabric permission API).
-- `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
+- `WaterFramesFabric` (`main`): `WaterFrames.init()`, `UseBlockCallback` → `DisplayBlock.sneakUse`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
   → `WaterFramesConfig.sync`.
 - `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
   through `BlockEntityRenderers::register`, `MenuScreens.register` (widened by Fabric API) → `DisplayScreen::new`, pause
@@ -823,7 +833,7 @@ Fabric), WaterMedia 3. A port reproduces this list with the same names, keys and
 | Synced playback | Every viewer sees the same time: the server keeps a clock per display, clients follow its snapshots | `DisplayTile` clock + `MediaSyncPacket` (§2, §3) |
 | Playlist | Several media per display, sub-sources of a media, next/previous wrap, owner per entry | `DisplayData` playlist (§2), Sources tab (§5) |
 | Display screen | Tabs Sources, Render, Media, Redstone over a transport band (loop, play, stop, seek, reload, status); it closes past the control range | `DisplayScreen` + `display.ui` (§5) |
-| Display slot | One item at a time, only items of the `waterframes:display_items` tag (empty by default); filled from the hotbar beside it in the Sources tab, by shift click or by hoppers and pipes; dropped when the block breaks; hidden with the hotbar while the tag lists nothing and the slot is empty | `DisplayTile` (`Container`), `DisplayMenu` (§2), `tabs/sources.ui` (§5) |
+| Display slot | One item at a time, only items of the `waterframes:display_items` tag (empty by default). Sneak and use the item on the display to put it in, sneak with an empty hand to take it out; hoppers and pipes also fill and empty it; dropped when the block breaks. The Sources tab shows it read only with the item tooltip, hidden while the tag lists nothing and the slot is empty | `DisplayBlock.sneakUse`, `DisplayTile` (`Container`), `DisplayMenu` (§2), `tabs/sources.ui` (§5) |
 | Render settings | Size and anchor, rotation, alpha, brightness, render distance, projection distance, flips, both sides | `DisplayData` keys, Render tab |
 | Audio | Volume and range, mute, 3D stereo pair at the picture edges or plain head-locked sound, audio position (block, projection, centre), audio track and video quality pickers | `Display`, `DisplaySound`, `SourceWrapper` (§4, §7) |
 | Remote control | Sneak-use binds a display, use opens the remote screen within range, sneak-use in the air unbinds; buttons for power, mute, volume, channel, seek, playback | `RemoteControl`, `RemoteScreen` (§3, §5) |
