@@ -76,9 +76,10 @@ public final class VideoScreen extends Screen {
         client.setScreen(new VideoScreen(packet));
     }
 
+    // setScreen CALLS added() BEFORE init(), SO this.minecraft IS STILL NULL HERE
     @Override
     public void added() {
-        this.minecraft.getSoundManager().pause();
+        Minecraft.getInstance().getSoundManager().pause();
     }
 
     @Override
@@ -166,7 +167,7 @@ public final class VideoScreen extends Screen {
 
     @Override
     public boolean keyPressed(final int key, final int scan, final int modifiers) {
-        // PAUSE AND SEEK ONLY WHILE THE VIDEO IS ON SCREEN; ESCAPE FALLS THROUGH TO onClose
+        // PAUSE AND SEEK ONLY WHILE THE VIDEO SHOWS, ESCAPE FALLS THROUGH TO onClose
         if (this.controls && this.startedAt >= 0 && this.endedAt < 0) {
             switch (key) {
                 case GLFW.GLFW_KEY_SPACE -> { this.player.togglePlay(); return true; }
