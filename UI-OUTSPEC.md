@@ -114,3 +114,67 @@ Entra en el catálogo §11 así:
 - Ambas elecciones son por espectador (nunca estado de sesión). Variables eliminadas: `audio_track_tooltip`, evento
   `nextAudioTrack`; claves lang eliminadas: `waterframes.gui.media.audio_track.{none,current,switch}`; nuevas:
   `waterframes.gui.media.video_quality.auto` (y `video_quality` en `es_mx`).
+
+## 7. Tipo de container: pantalla contenedor e `ItemSlot` (implementado)
+
+Una **pantalla contenedor** es un modo de apertura, como un diálogo (§13.1): el host la abre sobre un menú vanilla del
+servidor (`AbstractContainerMenu`) y sus `ItemSlot` son slots reales de ese menú, que mueven items de verdad. El
+documento no declara nada: el tipo lo elige la clase del host, así que el mismo `.ui` sigue sirviendo como pantalla
+normal, pestaña o diálogo (§1, "una UI es una UI").
+
+### 7.1 Host (código)
+
+- `WaterContainerScreen<M extends AbstractContainerMenu>`: un `WaterScreen` que implementa `MenuAccess<M>`.
+  Constructor `(ResourceLocation id, int width, int height, M menu, Inventory inventory, Component title)`; el título es
+  el del menú y lo lee el narrador (`WaterScreen` gana el constructor `(id, title, width, height)` para ello).
+- **Apertura:** el servidor abre el menú (`player.openMenu(MenuProvider)`) y el cliente crea la pantalla con el
+  constructor que el host registró para su `MenuType` (NeoForge `RegisterMenuScreensEvent`, Fabric `MenuScreens.register`).
+  `quickMoveStack` y `stillValid` del menú siguen siendo del host, del lado del servidor.
+- **Cierre:** `Esc`, la tecla de inventario (si ningún campo tiene el foco) y `close()` avisan al servidor
+  (`closeContainer`); un jugador muerto la cierra solo y un menú cerrado por el servidor se lleva la pantalla.
+- **Ganchos:** `slotClicked(slot, id, button, ClickType)` (protegido, envía cada clic al servidor) y
+  `paintSlot(graphics, slot, x, y)` (público, lo llama `ItemSlot` para pintarse).
+
+### 7.2 `ItemSlot`
+
+| Tag | Propiedades | Eventos tipados (payload) |
+|---|---|---|
+| `ItemSlot` | `slot` (índice en `menu.slots`, baked) | — |
+
+- Celda vanilla de 18x18: cara `NESTED` con `padding=0`, el item de 16 px dentro del marco de 1 px.
+- Pinta el item con su cantidad y durabilidad, la silueta de un slot vacío (armadura, mano secundaria), la vista previa
+  de un reparto en curso (cantidad en amarillo cuando no cabe más) y el resaltado vanilla bajo el cursor.
+- Sobre un slot con item se pinta el tooltip vanilla del item (con imagen, como los bundles); el `tooltip` propio del
+  `ItemSlot` solo aparece sobre un slot vacío. Con un stack en la mano no hay tooltip de item.
+- `enabled=false` lo deja sin clics; un slot del menú apagado (`isActive()` falso) o un índice fuera del menú pinta solo el
+  marco (el índice inválido registra un ERROR, una vez por elemento).
+- Fuera de una pantalla contenedor es un marco vacío sin entrada: la propiedad `slot` queda inerte, sin error.
+
+### 7.3 Entrada
+
+- Los widgets van primero: solo una pulsación que ningún widget tomó llega a los slots.
+- Sobre un `ItemSlot`, o fuera del panel raíz y de todo elemento externo (§9.5), la pulsación sigue la semántica vanilla:
+  - Mano vacía: clic izquierdo recoge, derecho recoge la mitad, `Shift` mueve al otro inventario, el botón de elegir
+    bloque clona en creativo y un clic fuera no hace nada.
+  - Mano llena: al soltar deja el stack (izquierdo) o uno (derecho), `Shift` lo mueve, fuera lo tira; arrastrar sobre
+    varios slots lo reparte (izquierdo en partes iguales, derecho uno por slot, botón de elegir bloque en creativo llena
+    cada slot), y otro botón soltado a mitad cancela el reparto.
+  - Doble clic izquierdo junta en la mano todos los stacks del mismo item; con `Shift` los mueve todos al otro inventario.
+  - Teclas sobre el slot bajo el cursor: números `1`-`9` lo intercambian con la barra rápida, la tecla de mano secundaria
+    con esa mano, `Q` tira uno y `Ctrl+Q` el stack, la tecla de elegir bloque clona en creativo. Botones de ratón
+    asignados a esas teclas también intercambian.
+- Un diálogo o un popup abierto deja los slots de debajo sin entrada ni tooltip, y un campo con foco se queda el teclado.
+- El stack en la mano se pinta pegado al cursor por encima de todas las capas.
+
+### 7.4 Profundidad de los items (corrección)
+
+- Vanilla eleva cada item de GUI 150 unidades, más que las 100 entre capas de `WaterScreen`: un `ItemIcon` del panel
+  raíz atravesaba el velo y el panel de un diálogo abierto. `ItemIcon` e `ItemSlot` hunden el item
+  (`ItemIcon.ITEM_SINK`) para que quede dentro de su propia capa.
+
+### 7.5 Límites
+
+- El modo pantalla táctil de vanilla no está soportado (arrastrar y soltar un stack con un toque).
+- Un `ItemSlot` dentro de una fila de `ParentList` se pinta pero no recibe clics: `pick` no entra en las filas.
+- **Propuesta:** un tag `SlotGrid` (`from`, `count`, `columns`) que genere una rejilla de `ItemSlot`, para no escribir
+  los 36 slots del inventario del jugador uno por uno.

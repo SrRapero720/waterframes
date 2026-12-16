@@ -2,6 +2,7 @@ package me.srrapero720.waterui.widget;
 
 import com.mojang.blaze3d.platform.Lighting;
 import me.srrapero720.waterui.core.Element;
+import me.srrapero720.waterui.screen.WaterScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -14,7 +15,12 @@ import net.minecraft.world.item.ItemStack;
  */
 public class ItemIcon extends Element {
     /** Side of a vanilla item render, the size every stack is authored at. */
-    protected static final int ITEM_SIZE = 16;
+    public static final int ITEM_SIZE = 16;
+    /**
+     * Depth that sinks a vanilla GUI item back into its own layer: vanilla lifts every item 150 units, past the 100
+     * between two {@link WaterScreen} layers, so it would pierce the dialogs over it.
+     */
+    public static final float ITEM_SINK = -134f;
     private static final int LIGHT_FULL = 15728880;
 
     private ItemStack stack;
@@ -67,7 +73,7 @@ public class ItemIcon extends Element {
         float y = contentY() + (contentHeight() - ITEM_SIZE * scale) / 2f;
 
         graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0f);
+        graphics.pose().translate(x, y, ITEM_SINK);
         graphics.pose().scale(scale, scale, 1f);
         if (flipX) this.renderMirrored(graphics);
         else graphics.renderItem(stack, 0, 0);

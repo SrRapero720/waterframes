@@ -13,6 +13,7 @@ import me.srrapero720.waterui.widget.Dropdown;
 import me.srrapero720.waterui.widget.IconView;
 import me.srrapero720.waterui.widget.InputText;
 import me.srrapero720.waterui.widget.ItemIcon;
+import me.srrapero720.waterui.widget.ItemSlot;
 import me.srrapero720.waterui.widget.ParentTab;
 import me.srrapero720.waterui.widget.PlayerHead;
 import me.srrapero720.waterui.widget.ProgressBar;
@@ -265,6 +266,10 @@ public final class UIRegistry {
         register("ItemIcon", ItemIcon::new, false);
         property("ItemIcon", "item", (e, v, c) -> ((ItemIcon) e).stack(c.item(v)));
         property("ItemIcon", "flipX", (e, v, c) -> { if (c.bool(v)) ((ItemIcon) e).flipX(); });
+
+        // A REAL SLOT OF THE MENU OF A CONTAINER SCREEN, BY ITS INDEX IN menu.slots; AN EMPTY FRAME ANYWHERE ELSE
+        register("ItemSlot", ItemSlot::new, false);
+        property("ItemSlot", "slot", (e, v, c) -> ((ItemSlot) e).slot(c.intValue(v)));
 
         register("PlayerHead", PlayerHead::new, false);
         property("PlayerHead", "uuid", (e, v, c) -> ((PlayerHead) e).uuid(uuid(c.string(v))));

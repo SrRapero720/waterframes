@@ -69,7 +69,12 @@ public abstract class WaterScreen extends Screen implements UIHost {
     public Theme theme = Theme.ERROR;
 
     protected WaterScreen(ResourceLocation id, int width, int height) {
-        super(Component.literal(id.getPath()));
+        this(id, Component.literal(id.getPath()), width, height);
+    }
+
+    /** Screen with its own title, the one the narrator reads (a menu title, for a container screen). */
+    protected WaterScreen(ResourceLocation id, Component title, int width, int height) {
+        super(title);
         // THE ROOT IS A PLAIN Panel, SO NO SUBCLASS FIELD IS TOUCHED BY THIS CONSTRUCTOR
         this.id = id;
         this.root = new Panel(this.id.getPath(), width, height);
@@ -220,6 +225,27 @@ public abstract class WaterScreen extends Screen implements UIHost {
         return popup;
     }
 
+    /** Element under the cursor on the layer that owns the pointer: the top dialog, else outside, extras and root. */
+    protected final Element hovered(double mouseX, double mouseY) {
+        // AN OPEN POPUP COVERS WHATEVER IT FLOATS OVER
+        if (popup != null) return null;
+        Dialog dialog = topDialog();
+        if (dialog != null) return dialog.pick(mouseX, mouseY);
+        Element hovered = pickOutside(mouseX, mouseY);
+        if (hovered == null) hovered = pickExtra(mouseX, mouseY);
+        return hovered != null ? hovered : root.pick(mouseX, mouseY);
+    }
+
+    /** Element holding the keyboard focus, or null. */
+    protected final Element focused() {
+        return focused;
+    }
+
+    /** Depth over every layer, where things floating at the cursor are painted. */
+    protected final int floatDepth() {
+        return LAYER_DEPTH * (dialogs.size() + 2);
+    }
+
     /** Dresses the freshly inflated tree: resolves widgets, couplings and whatever code-side wiring remains. */
     protected abstract void build();
 
@@ -361,8 +387,7 @@ public abstract class WaterScreen extends Screen implements UIHost {
         if (dragged != null) {
             graphics.flush();
             graphics.pose().pushPose();
-            graphics.pose().translate(mouseX - dragGrabX - dragged.bounds.x, mouseY - dragGrabY - dragged.bounds.y,
-                    LAYER_DEPTH * (dialogs.size() + 2));
+            graphics.pose().translate(mouseX - dragGrabX - dragged.bounds.x, mouseY - dragGrabY - dragged.bounds.y, this.floatDepth());
             boolean hidden = dragged.hidden;
             dragged.hidden = false;
             dragged.render(graphics, -10000, -10000, partial);
@@ -379,15 +404,7 @@ public abstract class WaterScreen extends Screen implements UIHost {
             DebugOverlay.render(graphics, top, mouseX, mouseY, width, height);
             return;
         }
-        // AN OPEN POPUP COVERS THE TOOLTIPS OF WHATEVER IT FLOATS OVER
-        if (popup != null) return;
-        // NO DIALOG OWNS THE SCREEN: OUTSIDE, THEN THE ROOT'S OUT-OF-FLOW EXTRAS, WIN BEFORE THE ROOT
-        Element hovered = null;
-        if (topDialog() == null) {
-            hovered = pickOutside(mouseX, mouseY);
-            if (hovered == null) hovered = pickExtra(mouseX, mouseY);
-        }
-        if (hovered == null) hovered = top.pick(mouseX, mouseY);
+        Element hovered = this.hovered(mouseX, mouseY);
         if (hovered == null) return;
         List<Component> tooltip = hovered.tooltip();
         if (tooltip != null && !tooltip.isEmpty()) {

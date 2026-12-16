@@ -1,4 +1,4 @@
-<!-- CODE-MAP V2 -->
+<!-- CODE-MAP V2.1 -->
 # CODE-MAP: WaterFrames
 
 Reference map of this repository for agents. Read it before every task and keep it current: when a task changes
@@ -15,9 +15,12 @@ Quick session notes, pending tasks and reminders (owner and agents).
 
 - 2026-12-03: the five release secrets exist. `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` are browser cookies
   of authors.curseforge.com, renew both when the description sync answers 401 or 403.
+- 2026-12-14 (owner): pending, rename WaterUI to NeXusUI.
 
 ## SCRAPPED IDEAS
 
+- WaterVision as its own mod (2026-12-14): cancelled by the owner. Its 0.1 alpha commands (`/playvideo`, `/playoverlay`)
+  live in WaterFrames and the mod is declared incompatible (`WVCompat` and the Media tab hand-off are gone).
 - Public `PlayerAPI.checkSite(URI)` for servers (2026-11-22): rejected by the owner, the server's WaterMedia site lists
   will reach clients through the waterconfig sync and clients keep judging links. `MediaPlayer.checkSite` stays
   package-private.
@@ -121,7 +124,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 
 | Path | Content |
 |---|---|
-| `common/src/main/java/me/srrapero720/waterframes/` | `WaterFrames` (common entry + registry), `WaterFramesClient` (client entry), `WaterFramesConfig`, `platform/` (`Platform`, `Permission`), `common/` (block, data, entity, network, commands, item, compat, util), `client/` (display, rendering, sound, ui) |
+| `common/src/main/java/me/srrapero720/waterframes/` | `WaterFrames` (common entry + registry), `WaterFramesClient` (client entry), `WaterFramesConfig`, `platform/` (`Platform`, `Permission`), `common/` (block, data, entity, network, commands, item, compat, util), `client/` (display, rendering, sound, ui, video) |
 | `common/src/main/java/me/srrapero720/waterui/` | The toolkit: `core`, `layout`, `format`, `theme`, `widget`, `screen` |
 | `common/src/main/java/dev/ryanhcode/sable`, `org/valkyrienskies` | Compile-only stubs of third party APIs, excluded from every jar |
 | `common/src/main/resources/assets/waterframes/` | `ui/**` (`.ui` documents, themes, icon table), `textures/screen_atlas.png`, blockstates, models, lang, sounds |
@@ -296,7 +299,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   names the reason (`waterframes.status.blocked.whitelist|blacklist|mature`) for the status badge and the URL field.
 
 ### `DisplayNetwork` and packets (`common/network`)
-- `VERSION = "9"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
+- `VERSION = "10"` (public, the NeoForge registrar version): bump on any payload or codec change. Payload ids
   `waterframes:<name>` via `type(name)`. `init()` declares every payload once through `Platform.payload(type, codec, flow,
   handler)`; handlers take `(packet, Player)`: the sender on the server, the local player on a client.
 - Server authoritative. `onControl` (bidirectional, direction = `player instanceof ServerPlayer`): clientbound runs `apply`
@@ -304,7 +307,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `onData` (client → server) runs `allowed` then `applyServer`. `onMediaSync` (server → client) feeds `tile.sync`.
   `onMediaReport` (client → server) requires the sender to track the chunk. `onOpenScreen` opens the GUI client side.
   `onConfigSync` (server → client) feeds `WaterFramesConfig.remote`. `onReloadAll` (server → client) runs
-  `DisplayList.reloadAll()`. ⚠ `tile(pos, player)` never loads a chunk
+  `DisplayList.reloadAll()`. `onVideo`/`onOverlay` (server → client) feed `VideoScreen.play`/`VideoOverlay.play`.
+  ⚠ `tile(pos, player)` never loads a chunk
   (`level.isLoaded` first): a forged position cannot make the server generate terrain.
 - Senders (over `Platform.toPlayer|toChunk|toServer`): `openScreen(player, pos, remote)`, `sendChunk(level, pos, payload)`,
   `sendServer(payload)`,
@@ -317,19 +321,28 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `DataPacket` (`applyServer(tile, player)`): `DataSyncPacket` → `DisplayData.sync`, `DataListSyncPacket` →
   `DisplayData.syncList`. Others: `MediaSyncPacket(pos, byte[])` (`PlayerState` bytes, never read by the mod),
   `MediaReportPacket(pos, duration, live)`, `OpenScreenPacket(pos, remote)`, `ConfigSyncPacket(values)`,
-  `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`).
+  `ReloadAllPacket` (empty, `INSTANCE` + `StreamCodec.unit`), `VideoPacket(url, volume, speed, stretch, gameFade,
+  videoFade, controls, exit)` (fades in ticks, `MAX_FADE_TICKS` 100) and `OverlayPacket(url)`: an empty url stops (`STOP`,
+  `stop()`).
 
 ### `WaterFramesCommand`
-- One server tree, no client commands. The root is open to everyone, while `edit`, `audit` and `give` each need
+- One server tree plus four video roots, no client commands. The root is open to everyone, while `edit`, `audit` and `give` each need
   `hasPermissions` (non-players, op 3 or owner name), `reload_all` needs a player and sends him a `ReloadAllPacket`
   plus a chat line. ⚠ Never register a client command under `/waterframes`: Fabric runs a client root it knows and
   answers "Incorrect argument" instead of forwarding the server branches (NeoForge forwards them).
   `edit <pos> url|position|size|rotation|
-  alpha|brightness|renderDistance|projectionDistance|volumeDistance|volume|pause|time` (every value clamped by the
+  alpha|brightness|renderDistance|projectionDistance|volumeDistance|volume|speed|pause|time` (every value clamped by the
   config like a screen edit; `size <w>` alone keeps the height; `url` replaces the playlist and restarts the clock),
   `audit author|in_range <chunks>`, `give [targets]`. Position axes are plain words
   suggested from the enums and parsed case-insensitively (`getEnum`, `argument.enum.invalid`): no custom argument type to
   register per loader.
+- Video roots, the syntax of WaterVision 0.1 so its command blocks keep working, each behind `hasPermissions`:
+  `/playvideo "<url>" <target> [volume] [speed] [stretch_video] [game_fade_duration] [video_fade_duration]
+  [allow_controls] [allow_exit]` (defaults 100, 1, false, 20, 20, true, true; fades in ticks up to `MAX_FADE_TICKS`),
+  `/stopvideo <target>`, `/playoverlay "<url>" <target>`, `/stopoverlay <target>`. Each sends a `VideoPacket` or
+  `OverlayPacket` to every target (`sendVideo`), a blank url fails with `INVALID_URL`. The optional chain of `/playvideo`
+  is built from its last argument backwards; `getOr(context, name, type, def)` reads an optional argument.
+  ⚠ The url is a quoted brigadier string: an unquoted link stops at its first `:`.
 
 ### `RemoteControl`, `RemoteData`, `CodecManager` (`common/item`)
 - Sneak-use on a display binds (`canBindRemote`), use opens the remote screen within `maxRcDis` in the same dimension
@@ -338,14 +351,13 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `pos()`, `matches(level, pos)`; persistent and stream codecs in `CodecManager`.
 
 ### Compat (`common/compat`)
-- `SableCompat` / `VSCompat` (distance through sub-levels and ships), `WVCompat` (WaterVision screen hand-off from the
-  Media tab). The stub sources under `dev/ryanhcode` and `org/valkyrienskies` are compile-only and excluded from the jar.
+- `SableCompat` / `VSCompat` (distance through sub-levels and ships). The stub sources under `dev/ryanhcode` and `org/valkyrienskies` are compile-only and excluded from the jar.
 
 ### Build and metadata
 - Root `build.gradle` (the MDK multiloader template plus the WaterFrames blocks): declares ModDevGradle, Loom
   (`net.fabricmc.fabric-loom-remap`) and the publish plugin (one plugin classloader), checks `modversion` against
   `versiontype`, and takes the loader projects from `modloaders` in `gradle.properties`. `subprojects {}` gives every
-  module the toolchain and the repositories, each filtered to its groups: Parchment, cursemaven (WaterVision) and
+  module the toolchain and the repositories, each filtered to its groups: Parchment and
   JitPack (WaterMedia, its binaries and WaterConfig), plus `compileOnly` WaterConfig. `configure(loaders)`
   compiles the common sources into each loader jar (`compileOnly project(':common')` is IDE visibility only), copies
   the common resources, expands the keys of `gradle.properties` as `$key` into `META-INF/neoforge.mods.toml`,
@@ -357,15 +369,16 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `announceDiscord` (publishing group, root project) posts the release announcement, see "Releases" in §0.
   `removeSemicolonSpace` walks `*/src/**/*.java`.
   WaterFrames blocks, everything else is the template: the version check, the repositories and shared `compileOnly`,
-  the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`optional` relations.
+  the stub excludes in place of the `LICENSE.md` line, the display name and the `requires`/`incompatible` relations (`watervision` is
+  `incompatible` on both stores).
   The `.github/FUNDING.yml` of the MDK is not part of the mod.
-- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia + WaterVision
+- `common/build.gradle`: ModDevGradle in vanilla mode (`neoFormVersion`), the AT picked up from its resources, WaterMedia
   `compileOnly`, its `jar` task off because nothing ships from it. `neoforge/build.gradle`: NeoForge `version`, the common AT,
-  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, WaterVision `compileOnly`, publishes `jar`. ⚠ The runs set
+  runs (IDE generation off), WaterMedia `implementation` + binaries `runtimeOnly`, publishes `jar`. ⚠ The runs set
   `terminal.jline=false` + `terminal.ansi=true`: they always run under a Gradle task with no TTY, where a forced JLine
   redraws the server `> ` prompt after every log line. `fabric/build.gradle`: Loom with Mojang +
   Parchment (the `neoForge.parchment.*` keys), Fabric Loader + API, WaterMedia `modImplementation` + binaries
-  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the Fabric build of WaterVision `modCompileOnly` (`fabricwatervisionversion`: the NeoForge one carries NeoForge `Dist` annotations javac warns about), the access
+  `modRuntimeOnly`, WaterConfig `runtimeOnly` (Loom leaves the copy nested in WaterMedia packed in dev runs), the access
   widener, run dirs through `runDirectory` (`runDir` is deprecated), the AT excluded from resources, publishes
   `remapJar` and requires `fabric-api`.
 - `accesstransformer.cfg` (common) and `waterframes.accesswidener` (fabric) open the same members: `RenderType$CompositeState`,
@@ -374,12 +387,13 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `DisplaySound`, `Minecraft.gameThread` and the four `RenderStateShard` constants. ⚠ Keep both files in step (NeoForge
   used to open the first group itself; vanilla does not). ⚠ A Minecraft update must re-check these first.
 - `neoforge.mods.toml`: `waterframes` BOTH, `waterui` CLIENT (`displayTest=IGNORE_ALL_VERSION`). `waterframes` requires
-  `minecraft` (`minecraftrange`) and `watermedia` (BOTH, ordering AFTER). `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
+  `minecraft` (`minecraftrange`) and `watermedia` (BOTH, ordering AFTER), and is `incompatible` with `watervision` (any version, with a `reason`).
+  `fabric.mod.json`: `waterframes` with `provides: [waterui]`, `main` entry
   `WaterFramesFabric`, `client` entries `WaterUIFabric` then `WaterFramesFabricClient`, depends on `fabricloader`
   (`fabricloaderrange`, the oldest loader accepted; the build runs on `fabricloaderversion`), `fabric-api` and
-  `watermedia` (`fabricwatermediarange`), suggests `watervision`.
+  `watermedia` (`fabricwatermediarange`), breaks `watervision` (`*`).
 
-## 4. Client display, render and sound (`client/display`, `client/rendering`, `client/sound`)
+## 4. Client display, render, sound and video (`client/display`, `client/rendering`, `client/sound`, `client/video`)
 
 ### `Display`
 - `AbstractTexture` registered once per block position (`display_at_x_y_z`); owns the follower player created with
@@ -440,6 +454,25 @@ Quick session notes, pending tasks and reminders (owner and agents).
   starts, feeds or deletes the source. ⚠ Do not "simplify" this shape: `SFXEngine` is sealed and `Library.releaseChannel`
   throws on foreign channels.
 
+### `VideoScreen` and `VideoOverlay` (`client/video`, from WaterVision 0.1)
+- Both open their own player (`PlayerAPI.player(mrl, glEngine(gameThread, client), alEngine())`, plain audio, no repeat)
+  from `PlayerAPI.mrl(url)` once the MRL loads; a failed or `BLOCKED` MRL, a null player or a player `error()` shows the
+  reason in the action bar (`SourceRow.blocked` or `waterframes.status.failed.video`). Volume = command volume (overlay
+  100) × MASTER slider, rewritten only on change. Media lists of WaterMedia judge the link like any display.
+- `VideoScreen` (vanilla `Screen`, `play(VideoPacket)`): the game fades to black (`gameFade`), the player `startPaused` and
+  `resume`s once the veil is full and it landed, the picture fades in (`videoFade`), letterboxed or stretched. On
+  `ended`/`stopped`/`error`, `Esc` (when `exit`) or a stop packet (`finish()`, pauses on the last frame) both fades run
+  backwards and it closes; a second `Esc` closes at once. Fades run on wall milliseconds (`Util.getMillis`), so they
+  advance while singleplayer pauses (it is a pause screen, like the alpha). `controls`: Space toggles, arrows ±5 s.
+  Vanilla sounds pause in `added()` and resume in `removed()`, which also releases the player. A "Loading..." or
+  "Buffering..." line sits in the bottom right corner until the picture shows.
+- `VideoOverlay` (static, client thread): `play(OverlayPacket)` replaces the current one, `tick()` (client tick) opens
+  and drops the player, `render(graphics)` draws it in the bottom right corner (at most `SIZE` 37.5% of each GUI axis,
+  `MARGIN` 8, aspect kept, hidden with F1), `paused(boolean)` follows the pause hooks, `release()` on disconnect. It
+  survives dimension changes.
+- `VideoScreen.blit` (package-private) draws a WaterMedia GL texture straight with a `POSITION_TEX` quad, no texture
+  manager entry; flush the batched fills before it.
+
 ## 5. Client UI (`client/ui/**`, `assets/waterframes/ui/**`)
 
 ### Conventions
@@ -458,14 +491,14 @@ Quick session notes, pending tasks and reminders (owner and agents).
 ### `DisplayScreen` (`display`, 300x227)
 - Loads `display.ui` (imports `tabs/sources|render|media|redstone`, `constants/icons`). Opened by
   `DisplayTile.openScreen(false)`.
-- Live vars: `loop`, `paused`, `muted`, `reload_ready`, `watervision_ready`, `media_source`, `transport_ready`
+- Live vars: `loop`, `paused`, `muted`, `reload_ready`, `media_source`, `transport_ready`
   (`tile.follower() != null`), `now_title`/`now_byline` (the on-air `SourceRow`, see `onAir()`), `status_icon`/
   `status_tooltip` (`SourceRow.statusIcon/describe`), `submit_enabled`/`submit_icon`, `delete_enabled`,
   `resize_x_tooltip`/`resize_y_tooltip`, `shader_mode`, `spatial_audio`, `pos_x`/`pos_y`, every knob as a supplier over `tile.data`.
   `@UIVar`: `time`, `duration`, `loop_tooltip`, `playback_tooltip`, `mute_tooltip`, `submit_tooltip`, `audio_pos_tooltip`.
-  Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `watervision`, `max_*`, `emblem_item`, `emblem_name`.
+  Baked: `resizes`, `projects`, `render_behind`, `hide_model`, `max_*`, `emblem_item`, `emblem_name`.
 - Events: `toggleLoop`, `togglePlayback`, `toggleMute`, `stop`, `rewind`/`fastForward` (`tile.skip(±SKIP_MS)`), `reload`,
-  `openWatervision`, `mute(args)`, `shaderMode(args)`, `spatialAudio(args)`, `submit`, `upload`, `deleteSource`, `select(args)`,
+  `mute(args)`, `shaderMode(args)`, `spatialAudio(args)`, `submit`, `upload`, `deleteSource`, `select(args)`,
   `remove(args)`, `moveEntry(args)`, `seek(args)`, `skip(args)`, `commit` (`@UIEvent`, flushes), `openUri(id, key)`
   (`@UIEvent`, http/https behind `ConfirmLinkScreen`), element events `render/resize_x|y`.
 - Resolved in `build()`: `display/tabs`, `display/preview` (`UIMediaPlayer`, re-wrapped to `tile.follower()` every tick),
@@ -516,7 +549,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `Text`s, `SeekBar`, a 4x2 `Grid` keypad). Loaded by nothing since `ef468aa`.
 - `remote.ui`, `tabs/sources.ui` (url row, `ParentList sources/list` of `widgets/source_entry`, footer),
   `tabs/render.ui` (size steppers with ratio buttons, sliders, anchor picker, switches), `tabs/media.ui` (thumbnail,
-  volume sliders, mute, `media/spatial_audio` switch, audio position, WaterVision, disabled placeholders), `tabs/redstone.ui` (static),
+  volume sliders, mute, `media/spatial_audio` switch, audio position, disabled placeholders), `tabs/redstone.ui` (static),
   `dialogs/search.ui`, `dialogs/search_result.ui`, `dialogs/upload.ui`, `widgets/source_entry.ui` (`dragThumbId=grip`,
   `onRightClick=openUri(key)`), `constants/icons.ui`, `themes/waterui.ui.json` (default), `themes/minecraft.ui.json`.
 - `UI-OUTSPEC.md` records what the player pane added beyond `UI-SPEC.md` (badge overlay, `ToggleButton` iconOn
@@ -593,7 +626,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   lookups walk the parent chain then the generic map; `RESERVED` generic properties (`id`, `width`, … `scrollY`) are
   duplicated by hand from `UIBuilder.applyGeneric`, keep both in sync. Core tags: `Parent`, `Grid`, `Frame`,
   `ParentList`, `ParentTab`, `ComboButton`, `Text`, `Button`, `ToggleButton`, `StateButton`, `TabButton`, `Icon`,
-  `ItemIcon`, `PlayerHead`, `Switch`, `Slider`, `Stepper`, `ProgressBar`, `SeekBar`, `InputText`, `Thumbnail`,
+  `ItemIcon`, `ItemSlot`, `PlayerHead`, `Switch`, `Slider`, `Stepper`, `ProgressBar`, `SeekBar`, `InputText`, `Thumbnail`,
   `MediaPlayer`, `Blank`, `Spacer`, `Dropdown` (`options` tuple | live `List`, `enum` class name loaded without
   init, `selected` int | live number, `placeholder`, `textScale`; `onSelect` index). `DataContext.listOr` serves
   live `List<?>` vars (tooltips use `componentsOr`).
@@ -619,7 +652,11 @@ Quick session notes, pending tasks and reminders (owner and agents).
   (vanilla `EditBox`; `onChange`, `onSubmit`, `onCommit` on blur or Enter when changed since focus), `InputNumber`,
   `ValueFormat` (`RAW`, `PERCENT`, `RAW_PERCENT`, `ANGLE`, `BLOCKS`, `BLOCKS_DECIMAL`, `DURATION`; statics `decimal`,
   `timestamp`), `ProgressBar`/`SeekBar` (suppliers read every draw; `onSeekStart/onSeek/onSeekEnd/onScroll`; press needs
-  `max > 0`), `IconView` (tag `Icon`), `ItemIcon` (`flipX` one-way), `PlayerHead` (live `PlayerInfo`), `Spacer`, `Blank`.
+  `max > 0`), `IconView` (tag `Icon`), `ItemIcon` (`flipX` one-way), `ItemSlot` (`slot` index in `menu.slots`, NESTED face
+  with padding 0 = vanilla 18 px cell, painted by its `WaterContainerScreen`, an empty frame in any other screen; its own
+  tooltip only over an empty slot; a bad index logs ERROR once), `PlayerHead` (live `PlayerInfo`), `Spacer`, `Blank`.
+  ⚠ `ItemIcon.ITEM_SINK` (-134): vanilla lifts GUI items 150 depth units, past the 100 between layers, so `ItemIcon`
+  and `ItemSlot` sink them into their own layer (else they pierce a dialog and its veil).
 - `Thumbnail`: owns a WaterMedia player and GL engine, no SFX, http/https only, `repeat(true)`, upload capped to the box
   at gui scale, `onLoad` (first texture frame, inside `draw`) and `onError` once. `UIMediaPlayer`: wrap (never capped,
   never released) or own (exclusive GFX + SFX, audible). Both draw letterboxed through `MediaTexture` (package-private
@@ -633,7 +670,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   `MINECRAFT` preset exists only as `themes/minecraft.ui.json`). `Face {NONE, BAR, NESTED, CLICKABLE, PANEL}`.
   Drawables: `Color`, `Icon` (`drawSquared`, `drawExact`), `Sprite` (nine-slice), `ThemeRole` (live resolve).
   ⚠ `Palette.argb` truncates alpha (`0.5f` → 127). ⚠ `panel` must be non-null (selected tab and `EDGE` frame read it).
-- `WaterScreen extends Screen implements UIHost`: `(id, width, height)`; `init()` (also on resize) clears, inflates,
+- `WaterScreen extends Screen implements UIHost`: `(id, width, height)` or `(id, title, width, height)`; `init()` (also on resize) clears, inflates,
   calls `build()`, re-inflates open dialogs, queues a reflow. Dialog stack (`openDialog`, `closeDialog`, `topDialog`),
   dimming under the top dialog, elevation per layer, pointer capture with other buttons swallowed, stale captures
   released on tick against GLFW's physical button state, `onFilesDrop`, `get(ResourceLocation)` (root then outside),
@@ -641,11 +678,23 @@ Quick session notes, pending tasks and reminders (owner and agents).
   Popup layer (`core/Popup`): one at a time via `popup(Popup)`/`closePopup(Popup)`, reached from any element through
   `Element.openPopup/closePopup` bubbling like `floatDragged`; painted after the dialogs at `LAYER_DEPTH * (dialogs + 1)`,
   lower layers get the fake cursor and no tooltips, presses go to it first (unclaimed → close + consume), Esc closes it,
-  `init`/`openDialog`/`removed` close it.
+  `init`/`openDialog`/`removed` close it. Protected `hovered(x, y)` (element under the cursor on the layer owning the
+  pointer: top dialog, else outside, `pickExtra`, root; null under a popup; the tooltip pass uses it), `focused()`,
+  `floatDepth()` (over every layer: the dragged copy, a carried stack).
   ⚠ `clear()` does not dispose code-added media widgets; only builder-registered disposables are freed on re-init.
 - `Panel extends ParentLinear` (PANEL face, `edgeFrame()`, `disposable`, `disposeInflated`, `filesDropped`), `Dialog
   extends Panel implements UIHost` (own `DataContext`, `init()`, `closed()`, `closeable()`, `close()`), `ScreenStack`
   (layer host).
+- `WaterContainerScreen<M extends AbstractContainerMenu> extends WaterScreen implements MenuAccess<M>`, the container
+  screen type (`UI-OUTSPEC.md` §7): `(id, width, height, menu, inventory, title)`, the host registers it per `MenuType`
+  in `MenuScreens`. Ports vanilla `AbstractContainerScreen` click logic (pick up, split, shift move, quick craft spread,
+  double click collect, hotbar and offhand swap, drop, creative clone, throw outside) minus touchscreen mode. Widgets
+  get every press first; a press none took (`super.mouseClicked` false, no dialog or popup) belongs to the slots and
+  `slotButton` keeps its drag and release. `slotAt` = the enabled `ItemSlot` from `hovered()`; "outside" = off the root
+  panel and every element. `slotClicked` (protected) → `gameMode.handleInventoryMouseClick`; `paintSlot` (public, called
+  by `ItemSlot`) paints item, decorations, empty silhouette and spread previews. The carried stack draws at
+  `floatDepth()`, the hovered item tooltip after the layers. `onClose` → `player.closeContainer()`, `removed` →
+  `menu.removed`. ⚠ No WaterFrames screen uses it yet (no menu is registered) and it never ran in game.
 
 ## 7. Audio: sinks and tracks
 - WaterMedia gives every spatial `ALEngine` sinks:
@@ -680,7 +729,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   class only when an instruction that needs it runs.
 - Client types may appear only in method bodies that never run on a server: the client branches of
   `WaterFramesConfig.isAdmin|canInteractBlock|remote`, `DisplayTile.openScreen`, `WaterFrames.deltaFrames`,
-  `DisplayNetwork.onReloadAll`. There they are only called, read or method-referenced on the exact type
+  `DisplayNetwork.onReloadAll|onVideo|onOverlay`. There they are only called, read or method-referenced on the exact type
   they are declared with.
 - ⚠ Never hand a client object over as a different class type, such as `Screen s = new DisplayScreen(..)` or an
   `IntegratedServer` passed as `MinecraftServer`. The verifier loads both classes to prove the assignment when the class
@@ -709,7 +758,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `WaterFramesNeoForgeClient` (`@Mod(dist = CLIENT)`): client setup → `enqueueWork(WaterFramesClient::init)` (setup
   listeners run in parallel across mods; the queue keeps it on the main thread after WaterUI), `RegisterRenderers` →
   `WaterFramesClient.renderers`, client `LevelEvent.Unload` → `DisplayList.release`,
-  `ClientPauseChangeEvent.Post` → `DisplayList.paused`, `ClientPlayerNetworkEvent.LoggingOut` → `WaterFramesConfig.restore`.
+  `ClientPauseChangeEvent.Post` → `DisplayList.paused` + `VideoOverlay.paused`, `ClientPlayerNetworkEvent.LoggingOut` →
+  `WaterFramesConfig.restore` + `VideoOverlay.release`, `ClientTickEvent.Post` → `VideoOverlay.tick`,
+  `RenderGuiEvent.Post` → `VideoOverlay.render`.
 - `WaterUINeoForge` (`@Mod(value = waterui, dist = CLIENT)`): `enqueueWork(WaterUI::bootstrap)` and the `UILoader`.
 
 ### Fabric (`me.srrapero720.waterframes.fabric`, `me.srrapero720.waterui.fabric`)
@@ -720,9 +771,35 @@ Quick session notes, pending tasks and reminders (owner and agents).
 - `WaterFramesFabric` (`main`): `WaterFrames.init()`, commands, `ServerWorldEvents.UNLOAD`, `ServerPlayConnectionEvents.JOIN`
   → `WaterFramesConfig.sync`.
 - `WaterFramesFabricClient` (`client`): hands `RECEIVERS` to `ClientPlayNetworking`, `WaterFramesClient.init`, renderers
-  through `BlockEntityRenderers::register`, pause watch on `START_CLIENT_TICK`,
-  `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` on disconnect).
+  through `BlockEntityRenderers::register`, pause watch on `START_CLIENT_TICK` (`DisplayList` and `VideoOverlay`),
+  `END_CLIENT_TICK` → `VideoOverlay.tick`, `HudRenderCallback` → `VideoOverlay.render`,
+  `AFTER_CLIENT_WORLD_CHANGE` and `DISCONNECT` → `DisplayList.release` (+ `WaterFramesConfig.restore` and
+  `VideoOverlay.release` on disconnect).
 - `WaterUIFabric` (`client`, listed first): `WaterUI.bootstrap()` and a `UILoader` subclass implementing
   `IdentifiableResourceReloadListener` (`waterui:documents`) for `ResourceManagerHelper`.
 - ⚠ Known Fabric gaps (no API there): redstone dust does not bend into a display, a remote does not drop shields, NeoForge's
   render box culling is replaced by global rendering, and the permission API falls back to op levels.
+
+## 9. Mod specification (port reference)
+
+Every feature a player or server owner sees, how it behaves and where it lives. Base: Minecraft 1.21.1 (NeoForge and
+Fabric), WaterMedia 3. A port reproduces this list with the same names, keys and behaviour.
+
+| Feature | Behaviour | Implementation |
+|---|---|---|
+| Display blocks | Frame (any face, resizable, invisible model, both sides), Projector (projects ahead, resizable), TV, Big TV (hung on its back when flipped), TV Box (solid cube, window on the front) | `DisplayCaps` rows, one `DisplayBlock`, one `DisplayTile` (§2) |
+| Synced playback | Every viewer sees the same time: the server keeps a clock per display, clients follow its snapshots | `DisplayTile` clock + `MediaSyncPacket` (§2, §3) |
+| Playlist | Several media per display, sub-sources of a media, next/previous wrap, owner per entry | `DisplayData` playlist (§2), Sources tab (§5) |
+| Display screen | Tabs Sources, Render, Media, Redstone over a transport band (loop, play, stop, seek, reload, status) | `DisplayScreen` + `display.ui` (§5) |
+| Render settings | Size and anchor, rotation, alpha, brightness, render distance, projection distance, flips, both sides | `DisplayData` keys, Render tab |
+| Audio | Volume and range, mute, 3D stereo pair at the picture edges or plain head-locked sound, audio position (block, projection, centre), audio track and video quality pickers | `Display`, `DisplaySound`, `SourceWrapper` (§4, §7) |
+| Remote control | Sneak-use binds a display, use opens the remote screen within range, sneak-use in the air unbinds; buttons for power, mute, volume, channel, seek, playback | `RemoteControl`, `RemoteScreen` (§3, §5) |
+| Redstone | Power pauses (rising edge) and resumes (falling edge), master mode, comparator output over the media time, light while playing | `DisplayBlock`, `DisplayTile.tick` (§2) |
+| Upload and search | Upload a local file to the WaterMedia file server, search media of a platform | `UploadScreen`, `SearchScreen` (§5) |
+| Singleplayer pause | The pause menu freezes every display clock and resumes exactly those | `DisplayTile.holdSessions`, `DisplayList.paused` (§2, §4) |
+| Reach | Far displays decode nothing and call no site | `Display.reaches` (§2, §4) |
+| Commands | `/waterframes edit\|audit\|give\|reload_all` | `WaterFramesCommand` (§3) |
+| Video commands | `/playvideo` plays a link over the whole screen of the targets with fades, `/playoverlay` in a HUD corner, `/stopvideo` and `/stopoverlay` end them; operators and command blocks only, WaterVision 0.1 syntax | `WaterFramesCommand`, `VideoScreen`, `VideoOverlay` (§3, §4) |
+| Config and permissions | Server and client specs, server values synced to clients, permission nodes or op levels | `WaterFramesConfig`, `Permission` (§3, §8) |
+| Compat | Sable sub-levels and Valkyrien Skies ships measure distances in world space | `SableCompat`, `VSCompat` (§3) |
+| Items and data | Creative tab with every display and the remote, crafting recipes, loot tables, mineable tags | `WaterFrames` registry, `data/waterframes` (§1, §3) |
