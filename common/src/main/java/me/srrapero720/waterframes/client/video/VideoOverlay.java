@@ -39,7 +39,7 @@ public final class VideoOverlay {
         if (!packet.stop()) mrl = PlayerAPI.mrl(packet.url());
     }
 
-    /** Opens the player once the link resolved and drops it once the video is over; every client tick. */
+    /** Opens the player once the link resolved and drops it once the video is over, every client tick. */
     public static void tick() {
         if (mrl == null) return;
         if (player == null) {
@@ -71,7 +71,7 @@ public final class VideoOverlay {
         if (gain != appliedVolume) player.volume(appliedVolume = gain);
     }
 
-    /** Draws the picture over the HUD, sized after the video; hidden with the rest of the HUD. */
+    /** Draws the picture over the HUD, sized after the video and hidden with the rest of the HUD. */
     public static void render(final GuiGraphics graphics) {
         if (player == null || !player.canPlay() || Minecraft.getInstance().options.hideGui) return;
         final int texture = (int) player.texture();
@@ -93,7 +93,7 @@ public final class VideoOverlay {
         if (player != null) player.pause(value);
     }
 
-    /** Drops the video; on disconnect and whenever another one replaces it. */
+    /** Drops the video, on disconnect and whenever another one replaces it. */
     public static void release() {
         if (player != null) player.release();
         player = null;

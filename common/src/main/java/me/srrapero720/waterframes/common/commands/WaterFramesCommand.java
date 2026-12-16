@@ -247,7 +247,7 @@ public class WaterFramesCommand {
                         .executes(c -> sendVideo(c, OverlayPacket.STOP, "waterframes.commands.video.stop"))));
     }
 
-    private static int playVideo(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static int playVideo(final CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         return sendVideo(c, new VideoPacket(getUrl(c),
                 getOr(c, DisplayData.VOLUME, Integer.class, VIDEO_VOLUME),
                 getOr(c, DisplayData.SPEED, Float.class, 1f),
@@ -259,13 +259,13 @@ public class WaterFramesCommand {
     }
 
     // A BLANK URL WOULD READ AS A STOP ON THE CLIENT
-    private static String getUrl(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+    private static String getUrl(final CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         final String url = getStr(c, DisplayData.URL).trim();
         if (url.isEmpty()) throw INVALID_URL.create();
         return url;
     }
 
-    private static int sendVideo(CommandContext<CommandSourceStack> c, CustomPacketPayload packet, String message) throws CommandSyntaxException {
+    private static int sendVideo(final CommandContext<CommandSourceStack> c, final CustomPacketPayload packet, final String message) throws CommandSyntaxException {
         final Collection<ServerPlayer> players = EntityArgument.getPlayers(c, "target");
         for (final ServerPlayer player: players) Platform.INSTANCE.toPlayer(player, packet);
         c.getSource().sendSuccess(msgSuccess(message, String.valueOf(players.size())), true);
@@ -560,7 +560,7 @@ public class WaterFramesCommand {
     }
 
     /** Value of an optional argument, or {@code def} when the command stopped before it. */
-    public static <T> T getOr(CommandContext<CommandSourceStack> context, String name, Class<T> type, T def) {
+    private static <T> T getOr(final CommandContext<CommandSourceStack> context, final String name, final Class<T> type, final T def) {
         try {
             return context.getArgument(name, type);
         } catch (IllegalArgumentException ignored) {

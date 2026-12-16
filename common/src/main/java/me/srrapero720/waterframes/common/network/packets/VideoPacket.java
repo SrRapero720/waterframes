@@ -16,7 +16,7 @@ public record VideoPacket(String url, int volume, float speed, boolean stretch, 
     public static final Type<VideoPacket> TYPE = DisplayNetwork.type("video");
     public static final StreamCodec<ByteBuf, VideoPacket> CODEC = StreamCodec.ofMember(VideoPacket::write, VideoPacket::read);
     public static final VideoPacket STOP = new VideoPacket("", 0, 1f, false, 0f, 0f, false, false);
-    /** Longest fade in ticks; the command refuses more and the client clamps to it. */
+    /** Longest fade in ticks. The command refuses more and the client clamps to it. */
     public static final float MAX_FADE_TICKS = 100f;
 
     /** Whether this packet closes the video. */
