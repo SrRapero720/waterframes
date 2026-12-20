@@ -15,7 +15,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
 
 - 2026-12-03: the five release secrets exist. `CURSEFORGE_SESSION` and `CURSEFORGE_AUTHORS_USER` are browser cookies
   of authors.curseforge.com, renew both when the description sync answers 401 or 403.
-- 2026-12-16: `UI-SPEC.md` still names the spec WaterUI (title and identity lines). Renaming it to NeXusUI waits for
+- 2026-12-16: `notas/UI-SPEC.md` still names the spec WaterUI (title and identity lines). Renaming it to NeXusUI waits for
   the owner (§0 "Never edit UI-SPEC.md").
 
 ## SCRAPPED IDEAS
@@ -58,9 +58,9 @@ Quick session notes, pending tasks and reminders (owner and agents).
     empty; WaterFrames extends the toolkit from `client/ui/**` and registers its tags in `ScreenWidgets`.
   - Naming (owner, 2026-12-16): the code keeps the WaterUI name (`me.srrapero720.waterui`, mod id `waterui`), while
     the `.ui` spec and its public identity are NeXusUI, the name future implementations of the spec carry.
-  - `UI-SPEC.md` is the normative format of the `.ui` documents; the code homologates to it. Behaviour added by the
-    implementation ahead of the spec is logged in `UI-OUTSPEC.md` (Spanish) until the owner folds it into the spec.
-    ⚠ Never edit `UI-SPEC.md` without the owner's permission.
+  - `notas/UI-SPEC.md` is the normative format of the `.ui` documents; the code homologates to it. Behaviour added by the
+    implementation ahead of the spec is logged in `notas/UI-OUTSPEC.md` (Spanish) until the owner folds it into the spec.
+    ⚠ Never edit `notas/UI-SPEC.md` without the owner's permission.
   - ⚠ HARD RULE, side annotations are banned: no `@OnlyIn`/`Dist` (NeoForge dropped `@OnlyIn` in 1.21.5), no
     `@Environment`/`EnvType` (Fabric), no `FMLEnvironment.dist` / `FabricLoader.getEnvironmentType()` side checks and no
     `@EventBusSubscriber`. `Dist` appears only in `@Mod(dist = Dist.CLIENT)`, which declares a NeoForge client entry
@@ -138,7 +138,8 @@ Quick session notes, pending tasks and reminders (owner and agents).
 | `fabric/src/main/` | `waterframes/fabric/` (`FabricPlatform`, `WaterFramesFabric`, `WaterFramesFabricClient`), `waterui/fabric/WaterUIFabric`, `fabric.mod.json`, `waterframes.accesswidener`, `META-INF/services` |
 | `.run/` | Shared IntelliJ run configs (Gradle tasks) for both loaders |
 | `.github/` | `actions/setup-build` (JDKs and Gradle from `gradle.properties`), `workflows/build-test.yml`, `release.yml`, `publish.yml`, `release-branch.yml`, `sync-descriptions.yml` |
-| Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `UI-SPEC.md`, `UI-OUTSPEC.md`, `CODE-MAP.md`, `README.md`, `FEATURES.md`, temporary reports (`ISSUE-73-PLAN.md`, `MEDIA-REDISENO.md`, `OVERLAYS-INGAME.md`, `SANITIZACION.md`) |
+| Root files | `build.gradle` (shared module config, publishing, `removeSemicolonSpace`), `settings.gradle`, `gradle.properties`, `CHANGELOG.md`, `CODE-MAP.md`, `README.md` |
+| `notas/` | `UI-SPEC.md` (normative `.ui` spec), `UI-OUTSPEC.md` (behaviour pending for the spec), `WATERUI.md` (owner's spec rewrite draft), `REPORTE.md` (owner's report: status, open issues, roadmap #73, possible fixes, in Spanish) |
 
 ## 2. Blocks, tiles and geometry (`common/block/**`, `common/util/geo/**`)
 
@@ -587,7 +588,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   volume sliders, mute, `media/spatial_audio` switch, audio position, disabled placeholders), `tabs/redstone.ui` (static),
   `dialogs/search.ui`, `dialogs/search_result.ui`, `dialogs/upload.ui`, `widgets/source_entry.ui` (`dragThumbId=grip`,
   `onRightClick=openUri(key)`), `constants/icons.ui`, `themes/waterui.ui.json` (default), `themes/minecraft.ui.json`.
-- `UI-OUTSPEC.md` records what the player pane added beyond `UI-SPEC.md` (badge overlay, `ToggleButton` iconOn
+- `notas/UI-OUTSPEC.md` records what the player pane added beyond `notas/UI-SPEC.md` (badge overlay, `ToggleButton` iconOn
   semantics, host contract, proposals such as `textAlign` and audio track selection).
 
 ## 6. WaterUI toolkit (`me.srrapero720.waterui`)
@@ -721,7 +722,7 @@ Quick session notes, pending tasks and reminders (owner and agents).
   extends Panel implements UIHost` (own `DataContext`, `init()`, `closed()`, `closeable()`, `close()`), `ScreenStack`
   (layer host).
 - `WaterContainerScreen<M extends AbstractContainerMenu> extends WaterScreen implements MenuAccess<M>`, the container
-  screen type (`UI-OUTSPEC.md` §7): `(id, width, height, menu, inventory, title)`, the host registers it per `MenuType`
+  screen type (`notas/UI-OUTSPEC.md` §7): `(id, width, height, menu, inventory, title)`, the host registers it per `MenuType`
   in `MenuScreens`. Ports vanilla `AbstractContainerScreen` click logic (pick up, split, shift move, quick craft spread,
   double click collect, hotbar and offhand swap, drop, creative clone, throw outside) minus touchscreen mode. Widgets
   get every press first; a press none took (`super.mouseClicked` false, no dialog or popup) belongs to the slots and
