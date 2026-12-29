@@ -13,6 +13,7 @@ import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.watermedia.api.network.NetworkAPI;
+import org.watermedia.api.network.PeerUpload;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -34,6 +35,7 @@ public class UploadScreen extends Dialog {
     private static final String[] FILTERS = { "*.mp4", "*.mkv", "*.webm", "*.mov", "*.mp3", "*.ogg", "*.wav", "*.png", "*.jpg", "*.jpeg", "*.gif" };
 
     private final Consumer<String> onUploaded;
+    private final boolean peer;
 
     // RESOLVED FROM dialogs/upload.ui ON EVERY init(); THE FORMAT OWNS THE CHROME, JAVA ONLY WIRES BEHAVIOUR
     private Text title;
@@ -52,11 +54,17 @@ public class UploadScreen extends Dialog {
     private String uploaded;
     private boolean failed;
     // WHETHER THE FILE SERVER ANSWERED AND THE TICKS SPENT WAITING FOR IT
-    private boolean online = NetworkAPI.serverEnabled();
+    private boolean online;
     private int probed;
 
     public UploadScreen(Consumer<String> onUploaded) {
+        this(onUploaded, false);
+    }
+
+    public UploadScreen(Consumer<String> onUploaded, boolean peer) {
         super(WaterFrames.asResource("dialogs/upload"), WIDTH, HEIGHT);
+        this.peer = peer;
+        this.online = available();
         this.onUploaded = onUploaded;
         // ONE-LINE GATES REGISTER FOR THE INSTANCE'S LIFE (§5.6); THE STATEFUL confirm_enabled AND THE
         // HOT progress_value KEEP THEIR ANNOTATED METHODS
@@ -102,6 +110,10 @@ public class UploadScreen extends Dialog {
             return;
         }
         this.wired = true;
+        if (peer) {
+            this.title.text(translatable("waterframes.gui.peer.title"));
+            this.confirm.text(translatable("waterframes.gui.peer.share"));
+        }
         this.showNotice();
 
         // init() RE-RUNS ON RESIZE: THE REBUILT CHROME MUST REGAIN THE STATE ITS UPLOAD LIFECYCLE IMPLIES
@@ -156,14 +168,14 @@ public class UploadScreen extends Dialog {
 
         File file = new File(path.text().trim());
         if (!file.isFile()) return;
-        this.status = NetworkAPI.upload(file);
+        this.status = peer ? PeerUpload.upload(file) : NetworkAPI.upload(file);
         this.dirty();
     }
 
     // THE REASON GOES TO ITS OWN WRAPPED TEXT (AND WHOLE TO ITS TOOLTIP): A ONE-LINE FIELD CUT IT AFTER A FEW WORDS
     private void showFailure() {
         final Component reason = Component.literal(this.status != null && this.status.error() != null ? this.status.error() : "");
-        this.title.text(translatable("waterframes.gui.upload.failed"));
+        this.title.text(translatable(peer ? "waterframes.gui.peer.failed" : "waterframes.gui.upload.failed"));
         this.title.color(Palette.RED_BORDER);
         this.error.text(reason);
         this.error.tooltip(List.of(reason));
@@ -172,6 +184,11 @@ public class UploadScreen extends Dialog {
 
     // THE SERVER IS STILL BEING ASKED, OR IT STAYED SILENT AND THE TOOLTIP TELLS HOW TO REACH ONE
     private void showNotice() {
+        if (peer) {
+            this.notice.text(translatable("waterframes.gui.peer.offline"));
+            this.notice.color(Palette.RED_BORDER);
+            return;
+        }
         final boolean waiting = this.probed < PROBE_TICKS;
         this.notice.text(translatable(waiting ? "waterframes.gui.upload.probing" : "waterframes.gui.upload.offline"));
         this.notice.color(waiting ? Palette.TEXT : Palette.RED_BORDER);
@@ -180,6 +197,10 @@ public class UploadScreen extends Dialog {
         try { where = translatable("waterframes.gui.upload.offline.where", NetworkAPI.remoteUrl()); }
         catch (final IllegalStateException e) { where = Component.literal(e.getMessage()); }
         this.notice.tooltip(List.of(where, translatable("waterframes.gui.upload.offline.owner"), translatable("waterframes.gui.upload.offline.config")));
+    }
+
+    private boolean available() {
+        return peer ? PeerUpload.available() : NetworkAPI.serverEnabled();
     }
 
     /** An upload in flight has nowhere to go back to, so the panel stays put until it lands. */
@@ -202,7 +223,7 @@ public class UploadScreen extends Dialog {
         if (status == null) {
             if (this.online) return;
             // THE API PACES ITS OWN REQUESTS AND KEEPS A TRUE ANSWER, SO IT IS ASKED ON EVERY TICK
-            this.online = NetworkAPI.serverEnabled();
+            this.online = available();
             if (!this.online && this.probed < PROBE_TICKS && ++this.probed == PROBE_TICKS) this.showNotice();
             return;
         }

@@ -31,7 +31,7 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:$fabricloaderversion"
     modImplementation "net.fabricmc.fabric-api:fabric-api:$fabricapiversion"
 
-    modImplementation "com.github.SrRapero720:watermedia:$watermediaversion"
+    modImplementation (rootProject.hasProperty("localWaterMediaJar") ? files(rootProject.property("localWaterMediaJar")) : "com.github.SrRapero720:watermedia:$watermediaversion")
     modRuntimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
     // LOOM LEAVES THE WATERCONFIG NESTED IN WATERMEDIA PACKED IN DEV RUNS (FABRIC UNPACKS IT IN A REAL GAME)
     runtimeOnly "com.github.SrRapero720:waterconfig:$waterconfigversion"

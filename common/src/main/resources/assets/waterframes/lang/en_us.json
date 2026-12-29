@@ -188,6 +188,10 @@
     "waterframes.gui.search.none": "Nothing found",
     "waterframes.gui.search.failed": "Search failed",
 
+    "waterframes.gui.peer.title": "Share via P2P",
+    "waterframes.gui.peer.share": "Share",
+    "waterframes.gui.peer.failed": "Failed to share file",
+    "waterframes.gui.peer.offline": "No private sharing interface available. Check config/waterpeer.properties.",
     "waterframes.gui.upload.title": "Upload local file",
     "waterframes.gui.upload.path": "Path to a local file",
     "waterframes.gui.upload.browse": "Select file",
