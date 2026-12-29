@@ -17,6 +17,7 @@ Parent[orientation=HORIZONTAL, align=CENTER, spacing=2, width=FILL] {
     UrlField[id="sources/url", width=FILL, height=18, suggestion="https://i.imgur.com/1yCDs5C.mp4"]
     Button[id="sources/submit", width=18, height=18, icon=submit_icon, tooltip=submit_tooltip, enabled=submit_enabled, onClick=submit()]
     Button[id="sources/upload", width=18, height=18, icon=icon_upload, tooltip="translatable:waterframes.gui.source.upload", onClick=upload()]
+    Button[id="sources/peer_share", width=18, height=18, icon=icon_link, tooltip="translatable:waterframes.gui.peer.title", onClick=peerShare()]
 }
 
 // TEMPLATED LIST — SUNKEN nested CHROME; DisplayScreen SUBMITS THE KEYS, ROWS STAMP FROM widgets/source_entry.

@@ -1,5 +1,7 @@
 package me.srrapero720.waterframes.common.block.entity;
 
+import me.srrapero720.waterframes.common.integration.Resume;
+import org.watermedia.integration.peer.Recovery;
 import me.srrapero720.waterframes.WaterFramesClient;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
@@ -153,6 +155,7 @@ public class DisplayTile extends BlockEntity implements Container {
 
     // THE NEXT CLOCK ANNOUNCES ITSELF ON ITS FIRST TICK, WHATEVER REVISION IT STARTS FROM
     private void dropClock() {
+        Resume.drop(this, this.clock, this.clockKey);
         if (this.clock != null) this.clock.release();
         this.clock = null;
         this.clockKey = null;
@@ -202,6 +205,8 @@ public class DisplayTile extends BlockEntity implements Container {
     // ==========================================================================
 
     public Display requestDisplay() {
+        Resume.retry(this, this.mrlFailed);
+        if (this.data.active && this.mrl != null && java.util.Objects.equals(this.mrlUrl, this.data.getUrl()) && Recovery.stalled(this.follower())) this.reload();
         // WITHOUT A URL THE MRL MUST GO TOO: KEEPING IT MADE THE TILE REBUILD A PLAYER FROM THE
         // STALE MEDIA ON EVERY TICK AND RELEASE IT ON THE NEXT ONE
         final String url = this.data.getUrl();
@@ -406,6 +411,7 @@ public class DisplayTile extends BlockEntity implements Container {
     // ==========================================================================
 
     public void tick() {
+        Resume.tick(this, this.clock, this.clockKey);
         if (this.isServer()) {
             this.requestClock();
             // A PLAYLIST THAT IS NOT LOOPING MOVES ON WHEN THE CLOCK REACHES THE END; THE NEXT ENTRY
@@ -453,6 +459,7 @@ public class DisplayTile extends BlockEntity implements Container {
             this.clock = PlayerAPI.serverPlayer();
             this.clock.repeat(this.data.loop);
             this.clock.start();
+            Resume.restore(this, this.clock);
             SESSIONS.add(this);
             WaterFrames.LOGGER.debug(IT, "Opened media session at {} on {}", this.getBlockPos(), key);
         }
@@ -495,6 +502,7 @@ public class DisplayTile extends BlockEntity implements Container {
         this.data.save(nbt, this);
         nbt.put(ITEM_KEY, this.item.saveOptional(registries));
         super.saveAdditional(nbt, registries);
+        Resume.write(this, this.clock, this.clockKey, nbt);
     }
 
     @Override
@@ -506,6 +514,7 @@ public class DisplayTile extends BlockEntity implements Container {
         if (!before.equals(this.data.getUrl() + '#' + this.data.getSource())) this.pendingSync = null;
         this.item = ItemStack.parseOptional(registries, nbt.getCompound(ITEM_KEY));
         super.loadAdditional(nbt, registries);
+        Resume.read(this, nbt);
     }
 
     // DATA COPIED ONTO THE ITEM NEVER PASSED THE SAVE GATE: ONLY AN OPERATOR MAY PLACE A DISPLAY THAT BRINGS ITS OWN

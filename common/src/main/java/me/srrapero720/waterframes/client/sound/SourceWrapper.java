@@ -8,7 +8,7 @@ import org.lwjgl.openal.AL11;
 
 /**
  * A {@link Channel} over an OpenAL source owned by WaterMedia, the audio twin of the display
- * texture: the game and audio mods drive gain, pitch, position and filters on the real source,
+ * texture: the game and audio mods drive gain, position and filters on the real source,
  * while every ownership operation is a no-op so the engine can never stop, starve or delete a
  * source it did not create.
  */
@@ -58,6 +58,9 @@ public class SourceWrapper extends Channel {
     @Override public boolean stopped() {
         return this.dropped;
     }
+
+    // WaterMedia owns playback pitch; Minecraft clamps its sound pitch to 0.5–2.0.
+    @Override public void setPitch(float pitch) { /* NO OP */ }
 
     // WATERMEDIA OWNS PLAY STATE AND THE BUFFER QUEUE; MINECRAFT MUST NEVER START,
     // FEED OR DELETE THE SOURCE

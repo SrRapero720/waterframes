@@ -39,6 +39,6 @@ neoForge {
 }
 
 dependencies {
-    implementation "com.github.SrRapero720:watermedia:$watermediaversion"
+    implementation (rootProject.hasProperty("localWaterMediaJar") ? files(rootProject.property("localWaterMediaJar")) : "com.github.SrRapero720:watermedia:$watermediaversion")
     runtimeOnly "com.github.SrRapero720:watermedia-binaries:$watermediabinariesversion"
 }

@@ -1,5 +1,6 @@
 package me.srrapero720.waterframes.client.ui.screen;
 
+import org.watermedia.api.player.PersonalAudio;
 import me.srrapero720.waterframes.WaterFramesConfig;
 import me.srrapero720.waterframes.WaterFrames;
 import me.srrapero720.waterui.format.UIEvent;
@@ -153,7 +154,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
             final List<String> names = new ArrayList<>(tracks.size());
             // A TRACK NAMES ITSELF, ELSE ITS LANGUAGE SPELLS IT OUT, ELSE ITS POSITION IN THE LIST
             for (final MediaPlayer.AudioTrack track: tracks) {
-                names.add(track.name() != null ? track.name()
+                names.add(follower.mrl() != null && PersonalAudio.local(follower.mrl().uri()) ? PersonalAudio.label(track, follower) : track.name() != null ? track.name()
                         : track.lang() != null ? Locale.forLanguageTag(track.lang()).getDisplayLanguage()
                         : "#" + (names.size() + 1));
             }
@@ -175,7 +176,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         this.registerVar("video_qualities", () -> {
             final List<String> names = new ArrayList<>();
             for (final MediaQuality quality: this.qualities()) {
-                names.add(quality == MediaQuality.UNKNOWN ? translate("waterframes.gui.media.video_quality.auto") : quality.height() + "p");
+                names.add(quality == MediaQuality.UNKNOWN ? translate("waterframes.gui.media.video_quality.auto") : PersonalAudio.height(quality.height(), tile.follower()) + "p");
             }
             return names;
         });
@@ -232,6 +233,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         this.registerUIEvent("spatialAudio", args -> WaterFramesConfig.spatialAudio(Boolean.parseBoolean(args[1])));
         this.registerUIEvent("submit", this::submit);
         this.registerUIEvent("upload", () -> this.openDialog(new UploadScreen(this::append)));
+        this.registerUIEvent("peerShare", () -> this.openDialog(new UploadScreen(this::append, true)));
         this.registerUIEvent("deleteSource", this::deleteSelected);
         this.registerUIEvent("select", args -> this.select(args[1]));
         this.registerUIEvent("remove", args -> this.remove(args[1]));
@@ -255,7 +257,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         this.registerVar("max_height", WaterFramesConfig.maxHeight());
         this.registerVar("max_render_distance", WaterFramesConfig.maxRenDis());
         this.registerVar("max_projection_distance", WaterFramesConfig.maxProjDis());
-        this.registerVar("max_volume", WaterFramesConfig.maxVol());
+        this.registerVar("max_volume", PersonalAudio.limit(WaterFramesConfig.maxVol(), tile.data.getUrl()));
         this.registerVar("max_volume_distance", WaterFramesConfig.maxVolDis());
         // THE EMBLEM IS AN outsideAnchor ItemIcon OF display.ui, JAVA ONLY SUPPLIES THE STACK
         this.registerVar("emblem_item", new ItemStack(tile.getBlockState().getBlock()));
@@ -271,7 +273,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         this.registerVar("brightness", () -> tile.data.brightness);
         this.registerVar("render_distance", () -> tile.data.renderDistance);
         this.registerVar("projection_distance", () -> tile.data.projectionDistance);
-        this.registerVar("volume", () -> tile.data.volume);
+        this.registerVar("volume", () -> PersonalAudio.volume(tile.data.volume, tile.data.getUrl()));
         this.registerVar("volume_min", () -> tile.data.minVolumeDistance);
         this.registerVar("volume_max", () -> tile.data.maxVolumeDistance);
         this.registerVar("speed", () -> tile.data.speed);
@@ -782,7 +784,7 @@ public class DisplayScreen extends WaterContainerScreen<DisplayMenu> implements 
         if (showModel != null) patch.visible(showModel.value());
         if (mirror != null) patch.bothSides(mirror.value());
         if (projectionDistance != null) patch.projection((float) projectionDistance.value());
-        if (volume != null) patch.volume(volume.intValue());
+        if (volume != null) patch.volume(PersonalAudio.commit(volume.intValue(), tile.data.volume, tile.data.getUrl()));
         if (volumeMin != null && volumeMax != null) patch.volumeRange(volumeMin.intValue(), volumeMax.intValue());
         if (speed != null) patch.speed((float) speed.value());
         // CLAMPED: A PACK DECLARING EXTRA StateButton ICONS MUST NOT INDEX PAST THE REAL ENUM

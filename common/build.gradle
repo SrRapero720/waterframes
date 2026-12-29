@@ -12,5 +12,5 @@ neoForge {
 jar.enabled = false
 
 dependencies {
-    compileOnly "com.github.SrRapero720:watermedia:$watermediaversion"
+    compileOnly (rootProject.hasProperty("localWaterMediaJar") ? files(rootProject.property("localWaterMediaJar")) : "com.github.SrRapero720:watermedia:$watermediaversion")
 }
